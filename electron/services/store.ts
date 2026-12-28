@@ -1,0 +1,155 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { AppSettings, CompanionAsset, PokoState, StageInstance } from '../../src/shared/types';
+import { DEFAULT_SETTINGS, createDefaultStageInstance, createInitialState, createStarterCompanions } from '../../src/shared/starters';
+
+export function normalizeState(raw: unknown): PokoState {
+  const fallback = createInitialState();
+  if (!raw || typeof raw !== 'object') {
+    return fallback;
+  }
+
+  const obj = raw as Partial<PokoState>;
+  const settings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
+  };
+
+  let companions: CompanionAsset[] = Array.isArray(obj.companions)
+    ? obj.companions.filter((c): c is CompanionAsset => Boolean(c && c.id && c.name && c.assetUrl))
+    : [];
+
+  // Always ensure starter companions exist if the library is completely empty.
+  if (companions.length === 0) {
+    companions = createStarterCompanions();
+  }
+
+  const companionIds = new Set(companions.map((c) => c.id));
+  const instances: StageInstance[] = Array.isArray(obj.instances)
+    ? obj.instances
+        .filter((inst): inst is StageInstance => Boolean(inst && inst.id && companionIds.has(inst.companionId)))
+        .map((inst) => ({
+          ...createDefaultStageInstance(inst.companionId),
+          ...inst,
+          x: Math.max(0, Math.min(100, Number(inst.x ?? 84))),
+          y: Math.max(0, Math.min(100, Number(inst.y ?? 80))),
+          scale: Math.max(0.4, Math.min(2.5, Number(inst.scale ?? 1))),
+          opacity: Math.max(0.2, Math.min(1, Number(inst.opacity ?? 1))),
+          energy: Math.max(0.2, Math.min(1.8, Number(inst.energy ?? 1))),
+        }))
+    : [];
+
+  return { companions, instances, settings };
+}
+
+export class PokoStore {
+  private state: PokoState;
+  private filePath: string;
+
+  constructor(userDataDir: string) {
+    this.filePath = path.join(userDataDir, 'poko-state.json');
+    this.state = this.load();
+  }
+
+  private load(): PokoState {
+    try {
+      if (!fs.existsSync(this.filePath)) {
+        const initial = createInitialState();
+        this.writeAtomic(initial);
+        return initial;
+      }
+      const text = fs.readFileSync(this.filePath, 'utf-8');
+      const parsed = JSON.parse(text);
+      return normalizeState(parsed);
+    } catch {
+      const initial = createInitialState();
+      this.writeAtomic(initial);
+      return initial;
+    }
+  }
+
+  private writeAtomic(state: PokoState): void {
+    const dir = path.dirname(this.filePath);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${this.filePath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf-8');
+    fs.renameSync(tmp, this.filePath);
+  }
+
+  getState(): PokoState {
+    return structuredClone(this.state);
+  }
+
+  getEffectiveFalKey(): string {
+    return (this.state.settings.falApiKey || process.env.FAL_KEY || '').trim();
+  }
+
+  saveState(partial: Partial<PokoState>): PokoState {
+    const merged: PokoState = normalizeState({
+      companions: partial.companions ?? this.state.companions,
+      instances: partial.instances ?? this.state.instances,
+      settings: partial.settings ? { ...this.state.settings, ...partial.settings } : this.state.settings,
+    });
+    this.state = merged;
+    this.writeAtomic(merged);
+    return this.getState();
+  }
+
+  updateSettings(partial: Partial<AppSettings>): PokoState {
+    return this.saveState({
+      settings: { ...this.state.settings, ...partial },
+    });
+  }
+
+  addCompanion(companion: CompanionAsset, autoStage = true): PokoState {
+    const companions = [companion, ...this.state.companions.filter((c) => c.id !== companion.id)];
+    let instances = [...this.state.instances];
+    if (autoStage && !instances.some((i) => i.companionId === companion.id)) {
+      const offset = (instances.length % 4) * 14;
+      instances.push(
+        createDefaultStageInstance(companion.id, {
+          x: Math.max(15, Math.min(88, 84 - offset)),
+          y: 80,
+          behavior: companion.kind === 'video' ? 'perch' : 'perch',
+        })
+      );
+    }
+    return this.saveState({ companions, instances });
+  }
+
+  updateCompanion(companion: CompanionAsset): PokoState {
+    const companions = this.state.companions.map((c) => (c.id === companion.id ? companion : c));
+    return this.saveState({ companions });
+  }
+
+  deleteCompanion(companionId: string): { state: PokoState; removedAssetUrls: string[] } {
+    const target = this.state.companions.find((c) => c.id === companionId);
+    const removedAssetUrls: string[] = [];
+    if (target) {
+      if (target.assetUrl) removedAssetUrls.push(target.assetUrl);
+      if (target.sourceImageUrl && target.sourceImageUrl !== target.assetUrl) {
+        removedAssetUrls.push(target.sourceImageUrl);
+      }
+      if (target.thumbnailUrl && target.thumbnailUrl !== target.assetUrl) {
+        removedAssetUrls.push(target.thumbnailUrl);
+      }
+    }
+    const companions = this.state.companions.filter((c) => c.id !== companionId);
+    const instances = this.state.instances.filter((i) => i.companionId !== companionId);
+    const state = this.saveState({ companions, instances });
+    return { state, removedAssetUrls };
+  }
+
+  upsertInstance(instance: StageInstance): PokoState {
+    const exists = this.state.instances.some((i) => i.id === instance.id);
+    const instances = exists
+      ? this.state.instances.map((i) => (i.id === instance.id ? instance : i))
+      : [...this.state.instances, instance];
+    return this.saveState({ instances });
+  }
+
+  deleteInstance(instanceId: string): PokoState {
+    const instances = this.state.instances.filter((i) => i.id !== instanceId);
+    return this.saveState({ instances });
+  }
+}

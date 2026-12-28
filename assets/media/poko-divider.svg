@@ -1,0 +1,31 @@
+<svg width="100%" height="44" viewBox="0 0 880 44" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Decorative divider">
+  <style>
+    .wave {
+      stroke-dasharray: 12 10;
+      animation: march 8s linear infinite;
+    }
+    .dot1 { animation: float 2.8s ease-in-out infinite; }
+    .dot2 { animation: float 2.8s ease-in-out 0.45s infinite; }
+    .dot3 { animation: float 2.8s ease-in-out 0.9s infinite; }
+    @keyframes march {
+      to { stroke-dashoffset: -44; }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); opacity: 0.95; }
+      50% { transform: translateY(-4px); opacity: 1; }
+    }
+  </style>
+  <path
+    class="wave"
+    d="M16 22 Q 110 10, 204 22 T 392 22 M 488 22 Q 582 34, 676 22 T 864 22"
+    stroke="#E85D3F"
+    stroke-opacity="0.38"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+  <g transform="translate(440, 22)">
+    <circle class="dot1" cx="-24" cy="0" r="5" fill="#E85D3F" />
+    <circle class="dot2" cx="0" cy="0" r="6.2" fill="#D8941A" />
+    <circle class="dot3" cx="24" cy="0" r="5" fill="#3D8B68" />
+  </g>
+</svg>

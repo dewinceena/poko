@@ -1,0 +1,68 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type {
+  AppSettings,
+  CompanionAsset,
+  Fal3dRequest,
+  FalCutoutRequest,
+  FalJobProgress,
+  FalVideoRequest,
+  PokoAPI,
+  PokoState,
+  StageInstance,
+} from '../src/shared/types';
+
+const api: PokoAPI = {
+  getState: () => ipcRenderer.invoke('poko:get-state'),
+  saveState: (partial: Partial<PokoState>) => ipcRenderer.invoke('poko:save-state', partial),
+  updateSettings: (partial: Partial<AppSettings>) => ipcRenderer.invoke('poko:update-settings', partial),
+  addCompanion: (companion: CompanionAsset, autoStage = true) =>
+    ipcRenderer.invoke('poko:add-companion', companion, autoStage),
+  updateCompanion: (companion: CompanionAsset) => ipcRenderer.invoke('poko:update-companion', companion),
+  deleteCompanion: (companionId: string) => ipcRenderer.invoke('poko:delete-companion', companionId),
+  upsertInstance: (instance: StageInstance) => ipcRenderer.invoke('poko:upsert-instance', instance),
+  deleteInstance: (instanceId: string) => ipcRenderer.invoke('poko:delete-instance', instanceId),
+  summonInstance: (instanceId: string, durationSeconds?: number) =>
+    ipcRenderer.invoke('poko:summon-instance', instanceId, durationSeconds),
+  setOverlayEnabled: (enabled: boolean) => ipcRenderer.invoke('poko:set-overlay-enabled', enabled),
+  setOverlayInteractive: (interactive: boolean) =>
+    ipcRenderer.invoke('poko:set-overlay-interactive', interactive),
+  hideToBackground: () => ipcRenderer.invoke('poko:hide-to-background'),
+  quitApp: () => ipcRenderer.invoke('poko:quit-app'),
+  getPlatformInfo: () => ipcRenderer.invoke('poko:get-platform-info'),
+  saveDataUrl: (dataUrl: string, baseName: string, ext: string) =>
+    ipcRenderer.invoke('poko:save-data-url', dataUrl, baseName, ext),
+  importFilesDialog: (kind: 'image' | 'asset') => ipcRenderer.invoke('poko:import-files-dialog', kind),
+  importFileBuffers: (files) => ipcRenderer.invoke('poko:import-file-buffers', files),
+  runFalCutout: (req: FalCutoutRequest, jobId: string) => ipcRenderer.invoke('poko:run-fal-cutout', req, jobId),
+  runFalVideo: (req: FalVideoRequest, jobId: string) => ipcRenderer.invoke('poko:run-fal-video', req, jobId),
+  runFal3d: (req: Fal3dRequest, jobId: string) => ipcRenderer.invoke('poko:run-fal-3d', req, jobId),
+  testFalKey: (apiKey?: string) => ipcRenderer.invoke('poko:test-fal-key', apiKey),
+  onStateUpdated: (cb: (state: PokoState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: PokoState) => cb(state);
+    ipcRenderer.on('poko:state-updated', listener);
+    return () => ipcRenderer.removeListener('poko:state-updated', listener);
+  },
+  onFalProgress: (cb: (progress: FalJobProgress) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: FalJobProgress) => cb(progress);
+    ipcRenderer.on('poko:fal-progress', listener);
+    return () => ipcRenderer.removeListener('poko:fal-progress', listener);
+  },
+  onSummon: (cb: (payload: { instanceId: string; untilMs: number }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { instanceId: string; untilMs: number }) =>
+      cb(payload);
+    ipcRenderer.on('poko:summon', listener);
+    return () => ipcRenderer.removeListener('poko:summon', listener);
+  },
+  onCursorPoint: (cb: (pt: { x: number; y: number }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, pt: { x: number; y: number }) => cb(pt);
+    ipcRenderer.on('poko:cursor-point', listener);
+    return () => ipcRenderer.removeListener('poko:cursor-point', listener);
+  },
+  onNudgeFrame: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('poko:nudge-frame', listener);
+    return () => ipcRenderer.removeListener('poko:nudge-frame', listener);
+  },
+};
+
+contextBridge.exposeInMainWorld('poko', api);

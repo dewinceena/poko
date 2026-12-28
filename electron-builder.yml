@@ -1,0 +1,37 @@
+appId: com.poko.desktop-studio
+productName: Poko
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.png
+  - package.json
+linux:
+  icon: build/icon.png
+  artifactName: Poko-${version}-linux-${arch}.${ext}
+  target:
+    - AppImage
+    - tar.gz
+    - deb
+  category: Utility
+  synopsis: Cozy live desktop companion studio & screen overlay
+  desktop:
+    entry:
+      Name: Poko
+      Comment: Cozy live desktop companion studio & screen overlay
+      StartupWMClass: poko
+      Categories: Utility;Graphics;
+win:
+  icon: build/icon.ico
+  target:
+    - portable
+    - nsis
+portable:
+  artifactName: Poko-${version}-windows-portable.exe
+nsis:
+  artifactName: Poko-${version}-windows-setup.exe
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

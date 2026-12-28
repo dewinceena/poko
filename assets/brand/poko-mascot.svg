@@ -1,0 +1,276 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Poko the fluffy cloud-mochi mascot">
+  <defs>
+    <!-- Soft plush body cream gradient -->
+    <radialGradient id="furBody" cx="46%" cy="32%" r="64%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#FFF8EE"/>
+      <stop offset="82%" stop-color="#F7E4CE"/>
+      <stop offset="100%" stop-color="#E7C9AA"/>
+    </radialGradient>
+    <!-- Warm belly highlight -->
+    <radialGradient id="bellyGlow" cx="50%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FFF9F1" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FCE7D3" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Ear outer gradient: cream base to warm persimmon tips -->
+    <linearGradient id="earLeft" x1="172" y1="196" x2="112" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF6EB"/>
+      <stop offset="48%" stop-color="#FCE3D1"/>
+      <stop offset="74%" stop-color="#F28B6D"/>
+      <stop offset="100%" stop-color="#E35436"/>
+    </linearGradient>
+    <linearGradient id="earRight" x1="340" y1="196" x2="400" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF6EB"/>
+      <stop offset="48%" stop-color="#FCE3D1"/>
+      <stop offset="74%" stop-color="#F28B6D"/>
+      <stop offset="100%" stop-color="#E35436"/>
+    </linearGradient>
+    <!-- Inner ear soft peach -->
+    <linearGradient id="earInner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6A690"/>
+      <stop offset="100%" stop-color="#FFD4C4"/>
+    </linearGradient>
+    <!-- Fluffy tail gradient -->
+    <radialGradient id="tailGrad" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#FCEBD9"/>
+      <stop offset="76%" stop-color="#F48A6A"/>
+      <stop offset="100%" stop-color="#DE5034"/>
+    </radialGradient>
+    <!-- Head tuft gradient -->
+    <linearGradient id="tuftGrad" x1="230" y1="150" x2="278" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EC"/>
+      <stop offset="46%" stop-color="#F9D1B9"/>
+      <stop offset="100%" stop-color="#E85D3F"/>
+    </linearGradient>
+    <!-- Sage green ribbon collar -->
+    <linearGradient id="ribbonGrad" x1="176" y1="308" x2="336" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#56AF85"/>
+      <stop offset="50%" stop-color="#3D8B68"/>
+      <stop offset="100%" stop-color="#2D6E51"/>
+    </linearGradient>
+    <!-- 3D Marigold gold bell -->
+    <radialGradient id="bellGrad" cx="36%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#FFF2AE"/>
+      <stop offset="38%" stop-color="#F4BD3C"/>
+      <stop offset="78%" stop-color="#D8941A"/>
+      <stop offset="100%" stop-color="#9A5E0A"/>
+    </radialGradient>
+    <!-- Glossy eye -->
+    <radialGradient id="eyeGrad" cx="50%" cy="62%" r="60%">
+      <stop offset="0%" stop-color="#4A3228"/>
+      <stop offset="56%" stop-color="#231B16"/>
+      <stop offset="100%" stop-color="#140F0C"/>
+    </radialGradient>
+    <!-- Paws -->
+    <radialGradient id="pawGrad" cx="50%" cy="32%" r="66%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="75%" stop-color="#F6E2CC"/>
+      <stop offset="100%" stop-color="#E4C1A0"/>
+    </radialGradient>
+    <!-- Soft rosy cheek blur -->
+    <filter id="blushBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <!-- Gentle plush drop glow -->
+    <filter id="softShadow" x="-16%" y="-16%" width="132%" height="136%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#5A3320" flood-opacity="0.16"/>
+    </filter>
+    <filter id="bellShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1F1C18" flood-opacity="0.28"/>
+    </filter>
+    <!-- Sparkle gradient -->
+    <linearGradient id="sparkleGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF0A8"/>
+      <stop offset="100%" stop-color="#E89D24"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Floating cute sparkle accents -->
+  <g transform="translate(86, 152)">
+    <path d="M0 -15 L3.8 -3.8 L15 0 L3.8 3.8 L0 15 L-3.8 3.8 L-15 0 L-3.8 -3.8 Z" fill="url(#sparkleGold)" opacity="0.95"/>
+  </g>
+  <g transform="translate(426, 128)">
+    <path d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z" fill="#E85D3F" opacity="0.88"/>
+  </g>
+  <circle cx="436" cy="186" r="4.5" fill="#F4BD3C" opacity="0.85"/>
+  <circle cx="72" cy="212" r="4" fill="#E85D3F" opacity="0.55"/>
+
+  <!-- Fluffy character group -->
+  <g filter="url(#softShadow)">
+    <!-- Big curled cloud-fox tail behind right side -->
+    <path d="M342 326
+             C372 308 408 292 426 266
+             C446 238 446 204 426 186
+             C410 172 384 176 378 194
+             C374 206 382 216 392 214
+             C382 230 364 236 346 244
+             C364 226 390 212 414 224
+             C438 236 446 268 432 296
+             C418 324 384 352 346 358 Z"
+          fill="url(#tailGrad)" stroke="#5A3727" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <!-- Voluminous tail puff overlay -->
+    <path d="M326 344
+             C346 310 384 274 398 242
+             C406 224 416 208 432 212
+             C454 218 462 248 450 278
+             C458 290 454 312 436 322
+             C434 342 414 358 394 356
+             C384 374 358 380 338 370 Z"
+          fill="url(#tailGrad)" stroke="#5A3727" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Fluffy cream scalloped tip highlight on tail -->
+    <path d="M402 246 C410 228 424 222 434 228 C444 234 446 250 436 262" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.5"/>
+    <path d="M358 340 C376 324 394 304 404 286" fill="none" stroke="#FFFDF9" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+
+    <!-- Left fluffy ear -->
+    <g transform="rotate(-11 168 188)">
+      <path d="M126 196
+               C116 172 108 134 114 98
+               C116 82 128 74 140 80
+               C156 88 184 118 202 152
+               C180 168 152 184 126 196 Z"
+            fill="url(#earLeft)" stroke="#5A3727" stroke-width="6.5" stroke-linejoin="round"/>
+      <path d="M136 174 C130 154 126 126 132 106 C144 114 164 134 178 154 Z" fill="url(#earInner)"/>
+      <!-- Fluffy white ear tuft wisps -->
+      <path d="M140 166 C144 150 156 146 160 156 C164 148 176 150 174 162" fill="#FFFDF9" opacity="0.92"/>
+      <path d="M126 106 C128 96 134 92 142 96" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.42"/>
+    </g>
+
+    <!-- Right fluffy ear -->
+    <g transform="rotate(11 344 188)">
+      <path d="M386 196
+               C396 172 404 134 398 98
+               C396 82 384 74 372 80
+               C356 88 328 118 310 152
+               C332 168 360 184 386 196 Z"
+            fill="url(#earRight)" stroke="#5A3727" stroke-width="6.5" stroke-linejoin="round"/>
+      <path d="M376 174 C382 154 386 126 380 106 C368 114 348 134 334 154 Z" fill="url(#earInner)"/>
+      <!-- Fluffy white ear tuft wisps -->
+      <path d="M372 166 C368 150 356 146 352 156 C348 148 336 150 338 162" fill="#FFFDF9" opacity="0.92"/>
+      <path d="M386 106 C384 96 378 92 370 96" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.42"/>
+    </g>
+
+    <!-- Signature fluffy curled head tuft swirl -->
+    <path d="M224 148
+             C214 128 220 104 236 100
+             C236 86 254 78 268 88
+             C282 78 302 90 296 112
+             C308 116 308 138 290 148 Z"
+          fill="url(#tuftGrad)" stroke="#5A3727" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M236 114 C244 98 262 94 274 102" fill="none" stroke="#FFFDF9" stroke-width="4.5" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- Tiny fluffy back feet peeking beneath -->
+    <ellipse cx="192" cy="404" rx="34" ry="20" fill="url(#pawGrad)" stroke="#5A3727" stroke-width="6"/>
+    <ellipse cx="320" cy="404" rx="34" ry="20" fill="url(#pawGrad)" stroke="#5A3727" stroke-width="6"/>
+
+    <!-- Main voluptuous cloud-mochi fluffy body & cheeks -->
+    <path d="M256 134
+             C286 134 316 142 338 162
+             C358 164 374 180 374 202
+             C392 212 400 232 392 250
+             C412 262 414 288 398 304
+             C406 322 400 344 384 354
+             C384 376 364 396 340 398
+             C324 412 292 418 256 418
+             C220 418 188 412 172 398
+             C148 396 128 376 128 354
+             C112 344 106 322 114 304
+             C98 288 100 262 120 250
+             C112 232 120 212 138 202
+             C138 180 154 164 174 162
+             C196 142 226 134 256 134 Z"
+          fill="url(#furBody)" stroke="#5A3727" stroke-width="6.8" stroke-linejoin="round"/>
+
+    <!-- Plush belly soft glow -->
+    <ellipse cx="256" cy="348" rx="92" ry="62" fill="url(#bellyGlow)"/>
+
+    <!-- Tactile rim-light fluff sheen along top crown & cheek puffs -->
+    <path d="M188 158 C210 144 236 142 256 142 C280 142 308 148 326 164" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.82"/>
+    <path d="M128 248 C118 262 118 278 128 290" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" opacity="0.72"/>
+    <path d="M384 248 C394 262 394 278 384 290" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" opacity="0.72"/>
+
+    <!-- Subtle inner cheek fur wisps for unmistakable fluffiness -->
+    <path d="M142 266 Q152 272 150 282" fill="none" stroke="#DEC0A2" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <path d="M370 266 Q360 272 362 282" fill="none" stroke="#DEC0A2" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <path d="M160 356 Q170 364 168 372" fill="none" stroke="#DEC0A2" stroke-width="3.6" stroke-linecap="round" opacity="0.55"/>
+    <path d="M352 356 Q342 364 344 372" fill="none" stroke="#DEC0A2" stroke-width="3.6" stroke-linecap="round" opacity="0.55"/>
+
+    <!-- Soft warm peach eyebrow tufts -->
+    <path d="M198 202 Q208 193 220 198" fill="none" stroke="#E7B194" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M314 202 Q304 193 292 198" fill="none" stroke="#E7B194" stroke-width="5.5" stroke-linecap="round"/>
+
+    <!-- Rosy glowing blush cheeks -->
+    <ellipse cx="168" cy="272" rx="28" ry="17" fill="#F4937E" opacity="0.66" filter="url(#blushBlur)"/>
+    <ellipse cx="344" cy="272" rx="28" ry="17" fill="#F4937E" opacity="0.66" filter="url(#blushBlur)"/>
+    <!-- Crisp cute blush dashes -->
+    <path d="M158 274 L164 268 M170 275 L176 269" stroke="#E56F59" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+    <path d="M336 275 L342 269 M348 274 L354 268" stroke="#E56F59" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+    <!-- Oversized sparkling espresso eyes -->
+    <!-- Left eye -->
+    <g transform="translate(202, 240)">
+      <ellipse cx="0" cy="0" rx="24" ry="27" fill="url(#eyeGrad)"/>
+      <path d="M-15 12 Q0 24 15 12" stroke="#7A4C36" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.55"/>
+      <!-- Twin starlight catchlights -->
+      <circle cx="-8" cy="-10" r="8.8" fill="#FFFFFF"/>
+      <circle cx="8" cy="9" r="4.2" fill="#FFFFFF" opacity="0.92"/>
+      <!-- Tiny sparkle cross -->
+      <path d="M10 -12 L11.5 -8 L15.5 -6.5 L11.5 -5 L10 -1 L8.5 -5 L4.5 -6.5 L8.5 -8 Z" fill="#FFFDF9" opacity="0.95"/>
+    </g>
+    <!-- Right eye -->
+    <g transform="translate(310, 240)">
+      <ellipse cx="0" cy="0" rx="24" ry="27" fill="url(#eyeGrad)"/>
+      <path d="M-15 12 Q0 24 15 12" stroke="#7A4C36" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.55"/>
+      <circle cx="-8" cy="-10" r="8.8" fill="#FFFFFF"/>
+      <circle cx="8" cy="9" r="4.2" fill="#FFFFFF" opacity="0.92"/>
+      <path d="M10 -12 L11.5 -8 L15.5 -6.5 L11.5 -5 L10 -1 L8.5 -5 L4.5 -6.5 L8.5 -8 Z" fill="#FFFDF9" opacity="0.95"/>
+    </g>
+
+    <!-- Cute nose & sweet :3 smile -->
+    <g transform="translate(256, 268)">
+      <!-- Happy pink tongue peek -->
+      <path d="M-11 18 Q0 31 11 18 Z" fill="#F08A7C"/>
+      <!-- Smile curve -->
+      <path d="M0 -1 L0 8
+               M0 8 Q-12 22 -24 12
+               M0 8 Q12 22 24 12"
+            fill="none" stroke="#4D2F22" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Button nose -->
+      <path d="M-9 -4 Q0 -11 9 -4 Q0 6 -9 -4 Z" fill="#4D2F22"/>
+      <ellipse cx="-2.5" cy="-5" rx="3" ry="1.8" fill="#FFFFFF" opacity="0.55"/>
+    </g>
+
+    <!-- Cozy sage-green ribbon collar -->
+    <path d="M164 316 Q256 352 348 316 L342 338 Q256 372 170 338 Z"
+          fill="url(#ribbonGrad)" stroke="#234C38" stroke-width="5.2" stroke-linejoin="round"/>
+    <!-- Subtle ribbon stitch highlight -->
+    <path d="M180 326 Q256 356 332 326" fill="none" stroke="#8BD7B1" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" opacity="0.65"/>
+
+    <!-- Tiny side ribbon bow ears -->
+    <path d="M236 346 L216 364 L224 342 Z" fill="#3D8B68" stroke="#234C38" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M276 346 L296 364 L288 342 Z" fill="#3D8B68" stroke="#234C38" stroke-width="3.5" stroke-linejoin="round"/>
+
+    <!-- Gleaming golden marigold bell charm -->
+    <g transform="translate(256, 354)" filter="url(#bellShadow)">
+      <circle cx="0" cy="-14" r="6" fill="none" stroke="#9A5E0A" stroke-width="4"/>
+      <circle cx="0" cy="4" r="21" fill="url(#bellGrad)" stroke="#5A3714" stroke-width="5"/>
+      <ellipse cx="-6.5" cy="-3.5" rx="6" ry="4" transform="rotate(-24 -6.5 -3.5)" fill="#FFFFFF" opacity="0.72"/>
+      <line x1="-14" y1="8" x2="14" y2="8" stroke="#7A490C" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="0" cy="14" r="4" fill="#5A3714"/>
+      <line x1="0" y1="14" x2="0" y2="20" stroke="#5A3714" stroke-width="3.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Cute tucked stubby fluffy front paws -->
+    <g transform="translate(212, 392)">
+      <ellipse cx="0" cy="0" rx="25" ry="17" fill="url(#pawGrad)" stroke="#5A3727" stroke-width="5.6"/>
+      <path d="M-9 -4 L-9 6 M0 -5 L0 7 M9 -4 L9 6" stroke="#D1A687" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+      <ellipse cx="-6" cy="-6" rx="8" ry="4" fill="#FFFFFF" opacity="0.65"/>
+    </g>
+    <g transform="translate(300, 392)">
+      <ellipse cx="0" cy="0" rx="25" ry="17" fill="url(#pawGrad)" stroke="#5A3727" stroke-width="5.6"/>
+      <path d="M-9 -4 L-9 6 M0 -5 L0 7 M9 -4 L9 6" stroke="#D1A687" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+      <ellipse cx="-6" cy="-6" rx="8" ry="4" fill="#FFFFFF" opacity="0.65"/>
+    </g>
+  </g>
+</svg>

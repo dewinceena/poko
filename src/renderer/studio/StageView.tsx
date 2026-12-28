@@ -1,0 +1,930 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Clock,
+  Eye,
+  EyeOff,
+  FlipHorizontal2,
+  MapPin,
+  Play,
+  Plus,
+  Trash2,
+  Sliders,
+} from 'lucide-react';
+import type {
+  BehaviorMode,
+  CompanionAsset,
+  PlatformInfo,
+  PokoState,
+  PresenceMode,
+  ProceduralMood,
+  StageInstance,
+  TransitionStyle,
+} from '../../shared/types';
+import { evaluateInstancePresence, formatCountdown } from '../../shared/scheduler';
+import { createDefaultStageInstance } from '../../shared/starters';
+import { CompanionRenderer } from '../components/CompanionRenderer';
+
+interface StageViewProps {
+  state: PokoState;
+  platformInfo: PlatformInfo | null;
+  selectedInstanceId: string | null;
+  onSelectInstance: (id: string | null) => void;
+  onUpsertInstance: (instance: StageInstance) => Promise<void>;
+  onDeleteInstance: (instanceId: string) => Promise<void>;
+  onUpdateCompanion: (companion: CompanionAsset) => Promise<void>;
+  onSummon: (instanceId: string) => Promise<void>;
+  onGoCreate: () => void;
+}
+
+type InspectorTab = 'where' | 'how' | 'when';
+
+const SNAP_PRESETS: Array<{ label: string; x: number; y: number }> = [
+  { label: 'Top-Left', x: 14, y: 26 },
+  { label: 'Top-Right', x: 86, y: 26 },
+  { label: 'Center', x: 50, y: 58 },
+  { label: 'Left Edge', x: 10, y: 68 },
+  { label: 'Right Edge', x: 90, y: 68 },
+  { label: 'Bottom-Left', x: 15, y: 86 },
+  { label: 'Bottom-Right', x: 85, y: 86 },
+];
+
+const BEHAVIORS: Array<{ id: BehaviorMode; label: string; desc: string }> = [
+  { id: 'perch', label: 'Desk Perch', desc: 'Stays put & breathes' },
+  { id: 'patrol', label: 'Screen Patrol', desc: 'Waddles back & forth' },
+  { id: 'peeker', label: 'Edge Peeker', desc: 'Curiously leans in' },
+  { id: 'roam', label: 'Free Roam', desc: 'Drifts gently around' },
+  { id: 'cursor_buddy', label: 'Cursor Buddy', desc: 'Watches your mouse' },
+];
+
+const TRANSITIONS: Array<{ id: TransitionStyle; label: string }> = [
+  { id: 'pop', label: 'Pop' },
+  { id: 'slide_edge', label: 'Slide Edge' },
+  { id: 'peek_corner', label: 'Peek Tilt' },
+  { id: 'drop_bounce', label: 'Drop Bounce' },
+  { id: 'fade', label: 'Fade' },
+];
+
+const MOODS: Array<{ id: ProceduralMood; label: string }> = [
+  { id: 'idle', label: 'Calm' },
+  { id: 'happy', label: 'Happy' },
+  { id: 'curious', label: 'Curious' },
+  { id: 'sleepy', label: 'Sleepy' },
+  { id: 'spin', label: 'Spin' },
+];
+
+const PRESENCE_MODES: Array<{ id: PresenceMode; label: string; desc: string }> = [
+  { id: 'always', label: 'Always Here', desc: 'Lives continuously on screen' },
+  { id: 'peekaboo', label: 'Peek-a-Boo', desc: 'Pops in every X min, then hides' },
+  { id: 'schedule', label: 'Active Hours', desc: 'Only appears during a window' },
+  { id: 'break_reminder', label: 'Break Buddy', desc: 'Appears with a friendly note' },
+];
+
+export function StageView({
+  state,
+  platformInfo,
+  selectedInstanceId,
+  onSelectInstance,
+  onUpsertInstance,
+  onDeleteInstance,
+  onUpdateCompanion,
+  onSummon,
+  onGoCreate,
+}: StageViewProps) {
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('where');
+  const [showAddMenu, setShowAddMenu] = useState(false);
+  const [summonPreviewMap, setSummonPreviewMap] = useState<Record<string, number>>({});
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [dragDraft, setDragDraft] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [sliderDraft, setSliderDraft] = useState<{ id: string; patch: Partial<StageInstance> } | null>(null);
+  const [clipMap, setClipMap] = useState<Record<string, string[]>>({});
+  const blueprintRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef({ x: 0.5, y: 0.5 });
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSaveRef = useRef<StageInstance | null>(null);
+
+  useEffect(() => {
+    const hasScheduled = state.instances.some((i) => i.enabled && i.presence !== 'always');
+    const hasSummon = Object.values(summonPreviewMap).some((u) => u > Date.now());
+    if (!hasScheduled && !hasSummon) return;
+
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [state.instances, summonPreviewMap]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (pendingSaveRef.current) {
+        void onUpsertInstance(pendingSaveRef.current);
+        pendingSaveRef.current = null;
+      }
+    };
+  }, [onUpsertInstance]);
+
+  const rawSelectedInstance =
+    state.instances.find((i) => i.id === selectedInstanceId) ?? state.instances[0] ?? null;
+  const selectedInstance = rawSelectedInstance
+    ? {
+        ...rawSelectedInstance,
+        ...(sliderDraft && sliderDraft.id === rawSelectedInstance.id ? sliderDraft.patch : {}),
+        ...(dragDraft && dragDraft.id === rawSelectedInstance.id
+          ? { x: dragDraft.x, y: dragDraft.y }
+          : {}),
+      }
+    : null;
+  const selectedCompanion = selectedInstance
+    ? state.companions.find((c) => c.id === selectedInstance.companionId) ?? null
+    : null;
+
+  const updateSelected = (patch: Partial<StageInstance>) => {
+    if (!selectedInstance) return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    pendingSaveRef.current = null;
+    setSliderDraft(null);
+    void onUpsertInstance({ ...selectedInstance, ...patch });
+  };
+
+  const updateSelectedDebounced = (patch: Partial<StageInstance>) => {
+    if (!selectedInstance) return;
+    const merged: StageInstance = { ...selectedInstance, ...patch };
+    setSliderDraft((prev) => ({
+      id: merged.id,
+      patch: prev && prev.id === merged.id ? { ...prev.patch, ...patch } : patch,
+    }));
+    pendingSaveRef.current = merged;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      const toSave = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      if (toSave) {
+        void onUpsertInstance(toSave).finally(() => {
+          setSliderDraft((prev) => (prev && prev.id === toSave.id ? null : prev));
+        });
+      }
+    }, 120);
+  };
+
+  const handleBlueprintPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = blueprintRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pointerRef.current.x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    pointerRef.current.y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+    if (!dragDraft) return;
+    let x = ((e.clientX - rect.left) / rect.width) * 100;
+    let y = ((e.clientY - rect.top) / rect.height) * 100;
+
+    // Gentle magnetic snap to center axis
+    if (Math.abs(x - 50) < 2) x = 50;
+    x = Math.max(6, Math.min(94, Math.round(x * 10) / 10));
+    y = Math.max(16, Math.min(94, Math.round(y * 10) / 10));
+    setDragDraft({ id: dragDraft.id, x, y });
+  };
+
+  const handleBlueprintPointerUp = () => {
+    if (!dragDraft) return;
+    const draft = dragDraft;
+    setDragDraft(null);
+    const target = state.instances.find((i) => i.id === draft.id);
+    if (target) {
+      void onUpsertInstance({ ...target, x: draft.x, y: draft.y });
+    }
+  };
+
+  const handleSummonTest = async () => {
+    if (!selectedInstance) return;
+    const untilMs = Date.now() + 8000;
+    setSummonPreviewMap((prev) => ({ ...prev, [selectedInstance.id]: untilMs }));
+    await onSummon(selectedInstance.id);
+  };
+
+  const primaryMonitor = platformInfo?.monitors[0];
+  const aspectRatio = primaryMonitor
+    ? Math.max(1.25, Math.min(2.35, primaryMonitor.width / Math.max(1, primaryMonitor.height)))
+    : 16 / 9;
+
+  return (
+    <div className="h-full w-full flex overflow-hidden">
+      {/* Left/Center: Desktop Blueprint Stage */}
+      <div className="flex-1 min-w-0 flex flex-col p-5 gap-4 overflow-hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[20px] font-bold tracking-tight">Desktop Stage</h1>
+            <p className="text-[12.5px] text-[var(--ink-muted)]">
+              Drag companions directly on the screen blueprint, or click <strong className="font-semibold text-[var(--ink-secondary)]">Drag on Screen</strong> above to place them over your live apps.
+            </p>
+          </div>
+
+          <div className="relative">
+            <button
+              className="poko-btn-secondary text-[12.5px] whitespace-nowrap shrink-0"
+              onClick={() => setShowAddMenu((v) => !v)}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Companion
+            </button>
+            {showAddMenu && (
+              <div className="absolute right-0 mt-2 w-60 poko-card p-2 z-30 space-y-1">
+                {state.companions.map((c) => (
+                  <button
+                    key={c.id}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-[12.5px] font-medium hover:bg-[var(--bg-sunken)] cursor-pointer"
+                    onClick={async () => {
+                      const offset = (state.instances.length % 4) * 14;
+                      const inst = createDefaultStageInstance(c.id, {
+                        x: Math.max(14, Math.min(86, 80 - offset)),
+                        y: 80,
+                      });
+                      await onUpsertInstance(inst);
+                      onSelectInstance(inst.id);
+                      setShowAddMenu(false);
+                    }}
+                  >
+                    <span>{c.name}</span>
+                    <span className="text-[10.5px] font-mono-num uppercase text-[var(--ink-muted)]">
+                      {c.kind === 'procedural3d' || c.kind === 'model3d' ? '3D' : c.kind}
+                    </span>
+                  </button>
+                ))}
+                <div className="border-t border-[var(--border-subtle)] pt-1 mt-1">
+                  <button
+                    className="w-full flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12.5px] font-semibold text-[var(--accent-persimmon)] hover:bg-[var(--bg-sunken)] cursor-pointer"
+                    onClick={() => {
+                      setShowAddMenu(false);
+                      onGoCreate();
+                    }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create from photo...
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Proportional Monitor Blueprint Canvas */}
+        <div className="flex-1 min-h-0 flex items-center justify-center">
+          <div
+            ref={blueprintRef}
+            onPointerMove={handleBlueprintPointerMove}
+            onPointerUp={handleBlueprintPointerUp}
+            onPointerCancel={handleBlueprintPointerUp}
+            className="relative w-full max-w-[920px] max-h-full poko-mat-grid rounded-[22px] border-2 border-[var(--border-strong)] overflow-hidden shadow-[0_6px_0_rgba(31,28,24,0.06)]"
+            style={{ aspectRatio: String(aspectRatio) }}
+          >
+            {/* Subtle desktop chrome hint */}
+            <div className="absolute top-0 inset-x-0 h-6 px-3 flex items-center justify-between bg-[var(--bg-surface)]/55 border-b border-[var(--border-subtle)] pointer-events-none">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[var(--border-strong)]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--border-strong)]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--border-strong)]" />
+              </div>
+              <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                {primaryMonitor ? `${primaryMonitor.width} × ${primaryMonitor.height}` : '1920 × 1080'} · {primaryMonitor?.label || 'Primary Monitor'}
+              </span>
+            </div>
+
+            {/* Guide lines */}
+            <div className="absolute inset-y-6 left-1/2 border-l border-dashed border-[var(--border-strong)]/45 pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-[14%] border-t border-dashed border-[var(--border-strong)]/40 pointer-events-none" />
+
+            {/* Live mini-dock hint */}
+            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 h-3.5 w-36 rounded-full bg-[var(--ink-primary)]/10 pointer-events-none" />
+
+            {/* Empty stage state */}
+            {state.instances.length === 0 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-6">
+                <p className="text-[14px] font-semibold text-[var(--ink-secondary)]">
+                  Your stage is empty
+                </p>
+                <p className="text-[12.5px] text-[var(--ink-muted)] max-w-xs">
+                  Add a starter pet from your Cast or drop a photo of your own pet to bring it to life.
+                </p>
+                <button className="poko-btn-primary text-[12.5px]" onClick={onGoCreate}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Create a Companion
+                </button>
+              </div>
+            )}
+
+            {/* Placed companions */}
+            {state.instances.map((rawInst) => {
+              const inst =
+                dragDraft && dragDraft.id === rawInst.id
+                  ? { ...rawInst, x: dragDraft.x, y: dragDraft.y }
+                  : sliderDraft && sliderDraft.id === rawInst.id
+                    ? { ...rawInst, ...sliderDraft.patch }
+                    : rawInst;
+              const comp = state.companions.find((c) => c.id === inst.companionId);
+              if (!comp) return null;
+              const isSelected = selectedInstance?.id === inst.id;
+              const isDragging = dragDraft?.id === inst.id;
+              const previewEval = evaluateInstancePresence(inst, nowMs, summonPreviewMap[inst.id]);
+              const sizePx = Math.round(92 * inst.scale);
+
+              return (
+                <div
+                  key={inst.id}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onSelectInstance(inst.id);
+                    setDragDraft({ id: inst.id, x: inst.x, y: inst.y });
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: `${inst.x}%`,
+                    top: `${inst.y}%`,
+                    transform: 'translate(-50%, -84%)',
+                    zIndex: isSelected ? 20 : inst.zIndex,
+                    cursor: isDragging ? 'grabbing' : 'grab',
+                    opacity: inst.enabled ? (previewEval.visible ? 1 : 0.35) : 0.25,
+                  }}
+                  className={`group rounded-2xl transition-shadow ${
+                    isSelected
+                      ? 'ring-2 ring-[var(--accent-persimmon)] bg-[var(--accent-persimmon)]/5'
+                      : 'hover:ring-2 hover:ring-[var(--border-strong)]'
+                  }`}
+                >
+                  <CompanionRenderer
+                    companion={comp}
+                    instance={inst}
+                    presence={
+                      previewEval.visible
+                        ? previewEval
+                        : { visible: true, phase: 'active', phaseProgress: 1, showBubble: false }
+                    }
+                    sizePx={sizePx}
+                    pointerRef={pointerRef}
+                    lowPowerMode={true}
+                    maxFps={20}
+                    onClipsLoaded={(clips) =>
+                      setClipMap((prev) => ({ ...prev, [comp.id]: clips }))
+                    }
+                  />
+                  <div
+                    className={`absolute -bottom-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded text-[10px] font-mono-num whitespace-nowrap pointer-events-none ${
+                      isSelected
+                        ? 'bg-[var(--accent-persimmon)] text-white'
+                        : 'bg-[var(--ink-primary)]/80 text-[#FFFDF9] opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    {comp.name} · {Math.round(inst.x)},{Math.round(inst.y)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bottom quick-select strip of staged companions */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 poko-scroll">
+          {state.instances.map((inst) => {
+            const comp = state.companions.find((c) => c.id === inst.companionId);
+            if (!comp) return null;
+            const active = selectedInstance?.id === inst.id;
+            const evalP = evaluateInstancePresence(inst, nowMs, summonPreviewMap[inst.id]);
+            return (
+              <button
+                key={inst.id}
+                onClick={() => onSelectInstance(inst.id)}
+                className={`shrink-0 flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-[12.5px] font-semibold cursor-pointer transition ${
+                  active
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-persimmon)] shadow-[0_2px_0_var(--accent-persimmon)]'
+                    : 'bg-[var(--bg-surface)]/70 border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    !inst.enabled
+                      ? 'bg-[var(--border-strong)]'
+                      : evalP.visible
+                        ? 'bg-[var(--accent-sage)]'
+                        : 'bg-[var(--accent-marigold)]'
+                  }`}
+                />
+                <span>{comp.name}</span>
+                {evalP.nextTriggerInSec !== undefined && inst.enabled && !evalP.visible && (
+                  <span className="text-[10.5px] font-mono-num text-[var(--ink-muted)]">
+                    in {formatCountdown(evalP.nextTriggerInSec)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Right Panel: Companion Inspector */}
+      <aside className="w-[344px] shrink-0 h-full border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col">
+        {selectedInstance && selectedCompanion ? (
+          <>
+            <div className="px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-[18px] font-bold tracking-tight">
+                      {selectedCompanion.name}
+                    </h2>
+                    <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--accent-marigold-soft)] text-[var(--accent-marigold)] font-semibold">
+                      {selectedCompanion.kind === 'procedural3d' || selectedCompanion.kind === 'model3d'
+                        ? '3D'
+                        : selectedCompanion.kind === 'video'
+                          ? 'Video'
+                          : 'Puppet'}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-[var(--ink-muted)] capitalize">
+                    {selectedInstance.behavior.replace('_', ' ')} · {selectedInstance.presence.replace('_', ' ')}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => updateSelected({ enabled: !selectedInstance.enabled })}
+                    className="p-1.5 rounded-lg hover:bg-[var(--bg-sunken)] text-[var(--ink-secondary)] cursor-pointer"
+                    title={selectedInstance.enabled ? 'Hide from stage' : 'Show on stage'}
+                  >
+                    {selectedInstance.enabled ? (
+                      <Eye className="w-4 h-4 text-[var(--accent-sage)]" />
+                    ) : (
+                      <EyeOff className="w-4 h-4" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => void onDeleteInstance(selectedInstance.id)}
+                    className="p-1.5 rounded-lg hover:bg-[var(--bg-sunken)] text-[var(--ink-muted)] hover:text-[var(--accent-persimmon)] cursor-pointer"
+                    title="Remove from stage"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <button className="poko-btn-primary w-full text-[12.5px] py-2" onClick={handleSummonTest}>
+                <Play className="w-3.5 h-3.5" />
+                Summon Now (Test Entrance)
+              </button>
+
+              {/* Where / How / When sub-tabs */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                {(
+                  [
+                    { id: 'where', label: 'Where', icon: MapPin },
+                    { id: 'how', label: 'How', icon: Sliders },
+                    { id: 'when', label: 'When', icon: Clock },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setInspectorTab(id)}
+                    className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[12px] font-semibold cursor-pointer transition ${
+                      inspectorTab === id
+                        ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)] shadow-xs'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto poko-scroll px-5 py-4 space-y-5">
+              {inspectorTab === 'where' && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Snap Position
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {SNAP_PRESETS.map((p) => (
+                        <button
+                          key={p.label}
+                          onClick={() => updateSelected({ x: p.x, y: p.y })}
+                          className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium bg-[var(--bg-sunken)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-left cursor-pointer transition"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-medium text-[var(--ink-secondary)]">Horizontal (X)</span>
+                        <span className="font-mono-num text-[var(--ink-muted)]">
+                          {Math.round(selectedInstance.x)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={95}
+                        value={selectedInstance.x}
+                        onChange={(e) => updateSelectedDebounced({ x: Number(e.target.value) })}
+                        className="poko-slider"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-medium text-[var(--ink-secondary)]">Vertical (Y)</span>
+                        <span className="font-mono-num text-[var(--ink-muted)]">
+                          {Math.round(selectedInstance.y)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={14}
+                        max={95}
+                        value={selectedInstance.y}
+                        onChange={(e) => updateSelectedDebounced({ y: Number(e.target.value) })}
+                        className="poko-slider"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-medium text-[var(--ink-secondary)]">Size / Scale</span>
+                        <span className="font-mono-num text-[var(--ink-muted)]">
+                          {selectedInstance.scale.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.45}
+                        max={2.2}
+                        step={0.05}
+                        value={selectedInstance.scale}
+                        onChange={(e) => updateSelectedDebounced({ scale: Number(e.target.value) })}
+                        className="poko-slider"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-medium text-[var(--ink-secondary)]">Opacity</span>
+                        <span className="font-mono-num text-[var(--ink-muted)]">
+                          {Math.round(selectedInstance.opacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.25}
+                        max={1}
+                        step={0.05}
+                        value={selectedInstance.opacity}
+                        onChange={(e) => updateSelectedDebounced({ opacity: Number(e.target.value) })}
+                        className="poko-slider"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => updateSelected({ flipX: !selectedInstance.flipX })}
+                    className={`poko-btn-secondary w-full text-[12.5px] ${
+                      selectedInstance.flipX ? 'border-[var(--accent-persimmon)] text-[var(--accent-persimmon)]' : ''
+                    }`}
+                  >
+                    <FlipHorizontal2 className="w-3.5 h-3.5" />
+                    {selectedInstance.flipX ? 'Mirrored (Facing Left)' : 'Flip Horizontally'}
+                  </button>
+                </>
+              )}
+
+              {inspectorTab === 'how' && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Behavior
+                    </label>
+                    <div className="space-y-1.5">
+                      {BEHAVIORS.map((b) => {
+                        const active = selectedInstance.behavior === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            onClick={() => updateSelected({ behavior: b.id })}
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-left cursor-pointer transition ${
+                              active
+                                ? 'bg-[var(--bg-elevated)] border-[var(--accent-persimmon)] shadow-[0_2px_0_var(--accent-persimmon)]'
+                                : 'bg-[var(--bg-sunken)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                            }`}
+                          >
+                            <div>
+                              <div className="text-[12.5px] font-semibold">{b.label}</div>
+                              <div className="text-[11px] text-[var(--ink-muted)]">{b.desc}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Mood / Life Motion
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {MOODS.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => updateSelected({ proceduralMood: m.id })}
+                          className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold border cursor-pointer ${
+                            selectedInstance.proceduralMood === m.id
+                              ? 'bg-[var(--accent-persimmon)] text-white border-[var(--accent-persimmon-deep)]'
+                              : 'bg-[var(--bg-sunken)] text-[var(--ink-secondary)] border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Embedded GLB animation clip selector */}
+                  {selectedCompanion.kind === 'model3d' &&
+                    (clipMap[selectedCompanion.id]?.length ||
+                      selectedCompanion.model3dMeta?.clipNames?.length ||
+                      0) > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                          3D Animation Clip
+                        </label>
+                        <select
+                          className="poko-input"
+                          value={selectedInstance.selectedClip || ''}
+                          onChange={(e) => updateSelected({ selectedClip: e.target.value })}
+                        >
+                          {(
+                            clipMap[selectedCompanion.id] ||
+                            selectedCompanion.model3dMeta?.clipNames ||
+                            []
+                          ).map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                  {/* Video matte selector */}
+                  {selectedCompanion.kind === 'video' && (
+                    <div className="space-y-2 p-3 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                      <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                        Video Overlay Mode
+                      </label>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(['alpha', 'chroma', 'sticker'] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            onClick={() =>
+                              void onUpdateCompanion({
+                                ...selectedCompanion,
+                                videoMatte: { ...selectedCompanion.videoMatte, mode },
+                              })
+                            }
+                            className={`py-1.5 rounded-lg text-[11.5px] font-semibold capitalize border cursor-pointer ${
+                              selectedCompanion.videoMatte.mode === mode
+                                ? 'bg-[var(--bg-surface)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                                : 'border-transparent text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {mode === 'chroma' ? 'Key Bg' : mode}
+                          </button>
+                        ))}
+                      </div>
+                      {selectedCompanion.videoMatte.mode === 'chroma' && (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[var(--ink-secondary)]">Key Tolerance</span>
+                            <span className="font-mono-num text-[var(--ink-muted)]">
+                              {Math.round((selectedCompanion.videoMatte.similarity ?? 0.24) * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.05}
+                            max={0.55}
+                            step={0.01}
+                            value={selectedCompanion.videoMatte.similarity ?? 0.24}
+                            onChange={(e) =>
+                              void onUpdateCompanion({
+                                ...selectedCompanion,
+                                videoMatte: {
+                                  ...selectedCompanion.videoMatte,
+                                  similarity: Number(e.target.value),
+                                },
+                              })
+                            }
+                            className="poko-slider"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Entrance &amp; Exit
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TRANSITIONS.map((tr) => (
+                        <button
+                          key={tr.id}
+                          onClick={() => updateSelected({ transition: tr.id })}
+                          className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold border cursor-pointer ${
+                            selectedInstance.transition === tr.id
+                              ? 'bg-[var(--accent-cobalt)] text-white border-[var(--accent-cobalt)]'
+                              : 'bg-[var(--bg-sunken)] text-[var(--ink-secondary)] border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {tr.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="font-medium text-[var(--ink-secondary)]">Energy / Speed</span>
+                      <span className="font-mono-num text-[var(--ink-muted)]">
+                        {selectedInstance.energy.toFixed(1)}×
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.3}
+                      max={1.8}
+                      step={0.1}
+                      value={selectedInstance.energy}
+                      onChange={(e) => updateSelectedDebounced({ energy: Number(e.target.value) })}
+                      className="poko-slider"
+                    />
+                  </div>
+                </>
+              )}
+
+              {inspectorTab === 'when' && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Presence Rule
+                    </label>
+                    {PRESENCE_MODES.map((pm) => {
+                      const active = selectedInstance.presence === pm.id;
+                      return (
+                        <button
+                          key={pm.id}
+                          onClick={() => updateSelected({ presence: pm.id })}
+                          className={`w-full px-3 py-2.5 rounded-xl border text-left cursor-pointer transition ${
+                            active
+                              ? 'bg-[var(--bg-elevated)] border-[var(--accent-persimmon)] shadow-[0_2px_0_var(--accent-persimmon)]'
+                              : 'bg-[var(--bg-sunken)] border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          <div className="text-[12.5px] font-semibold">{pm.label}</div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">{pm.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedInstance.presence === 'peekaboo' && (
+                    <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[12px]">
+                          <span>Pop in every</span>
+                          <span className="font-mono-num font-semibold">
+                            {selectedInstance.peekEveryMinutes < 1
+                              ? `${Math.round(selectedInstance.peekEveryMinutes * 60)}s`
+                              : `${selectedInstance.peekEveryMinutes} min`}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.25}
+                          max={30}
+                          step={0.25}
+                          value={selectedInstance.peekEveryMinutes}
+                          onChange={(e) =>
+                            updateSelectedDebounced({ peekEveryMinutes: Number(e.target.value) })
+                          }
+                          className="poko-slider"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[12px]">
+                          <span>Stay visible for</span>
+                          <span className="font-mono-num font-semibold">
+                            {selectedInstance.peekDurationSeconds}s
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={3}
+                          max={60}
+                          step={1}
+                          value={selectedInstance.peekDurationSeconds}
+                          onChange={(e) =>
+                            updateSelectedDebounced({ peekDurationSeconds: Number(e.target.value) })
+                          }
+                          className="poko-slider"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedInstance.presence === 'schedule' && (
+                    <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                          Start
+                        </label>
+                        <input
+                          type="time"
+                          className="poko-input font-mono-num"
+                          value={selectedInstance.scheduleStart}
+                          onChange={(e) => updateSelected({ scheduleStart: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                          End
+                        </label>
+                        <input
+                          type="time"
+                          className="poko-input font-mono-num"
+                          value={selectedInstance.scheduleEnd}
+                          onChange={(e) => updateSelected({ scheduleEnd: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedInstance.presence === 'break_reminder' && (
+                    <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[12px]">
+                          <span>Remind every</span>
+                          <span className="font-mono-num font-semibold">
+                            {selectedInstance.breakEveryMinutes} min
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={5}
+                          max={120}
+                          step={5}
+                          value={selectedInstance.breakEveryMinutes}
+                          onChange={(e) =>
+                            updateSelectedDebounced({ breakEveryMinutes: Number(e.target.value) })
+                          }
+                          className="poko-slider"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11.5px] font-semibold text-[var(--ink-muted)]">
+                          Speech Bubble Note
+                        </label>
+                        <input
+                          type="text"
+                          className="poko-input"
+                          placeholder="Time to stretch & drink water!"
+                          value={selectedInstance.bubbleText || ''}
+                          onChange={(e) => updateSelected({ bubbleText: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+            <p className="font-display text-[17px] font-bold">No companion selected</p>
+            <p className="text-[12.5px] text-[var(--ink-muted)]">
+              Add a companion to the stage to customize where, how, and when it appears.
+            </p>
+            <button className="poko-btn-primary text-[12.5px]" onClick={onGoCreate}>
+              Create Companion
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

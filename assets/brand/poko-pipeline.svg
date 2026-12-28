@@ -1,0 +1,188 @@
+<svg width="1280" height="480" viewBox="0 0 1280 480" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Poko creation pipeline from photo to live puppet, AI motion loop, and 3D toy">
+  <defs>
+    <pattern id="pipeDots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.4" fill="#CFC1AC" opacity="0.65"/>
+    </pattern>
+    <filter id="pShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#4A2E1A" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="vinylPup" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7C78C"/>
+      <stop offset="55%" stop-color="#DE9E5D"/>
+      <stop offset="100%" stop-color="#B9763C"/>
+    </linearGradient>
+    <linearGradient id="filmBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2E66B8"/>
+      <stop offset="100%" stop-color="#1E4682"/>
+    </linearGradient>
+    <marker id="arrowP" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+      <path d="M0.5 0.5 L5.5 3 L0.5 5.5 Z" fill="#E85D3F"/>
+    </marker>
+    <marker id="arrowS" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+      <path d="M0.5 0.5 L5.5 3 L0.5 5.5 Z" fill="#3D8B68"/>
+    </marker>
+    <marker id="arrowM" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+      <path d="M0.5 0.5 L5.5 3 L0.5 5.5 Z" fill="#D8941A"/>
+    </marker>
+  </defs>
+
+  <!-- Tactile Warm Paper Background -->
+  <rect width="1280" height="480" rx="28" fill="#F6F3EC" stroke="#E4DDD0" stroke-width="3"/>
+  <rect width="1280" height="480" rx="28" fill="url(#pipeDots)"/>
+
+  <!-- LEFT: Input Polaroid Photo -->
+  <g transform="translate(154, 232) rotate(-5)" filter="url(#pShadow)">
+    <rect x="-106" y="-128" width="212" height="256" rx="14" fill="#FFFDF9" stroke="#CEC4B2" stroke-width="3"/>
+    <!-- Tape strip at top -->
+    <rect x="-36" y="-140" width="72" height="24" rx="4" transform="rotate(4 0 -128)" fill="#F3E2BA" opacity="0.88"/>
+    <!-- Photo window -->
+    <rect x="-88" y="-108" width="176" height="176" rx="8" fill="#DCE6DF"/>
+    <!-- Cute pup portrait inside Polaroid -->
+    <ellipse cx="0" cy="40" rx="46" ry="10" fill="#C2CEC5"/>
+    <ellipse cx="-42" cy="-28" rx="18" ry="38" transform="rotate(-18 -42 -28)" fill="#9E6B47"/>
+    <ellipse cx="42" cy="-28" rx="18" ry="38" transform="rotate(18 42 -28)" fill="#9E6B47"/>
+    <ellipse cx="0" cy="18" rx="42" ry="32" fill="#C79263"/>
+    <ellipse cx="0" cy="24" rx="26" ry="22" fill="#FBF6EC"/>
+    <path d="M-34 -2 Q0 12 34 -2 L0 26 Z" fill="#3D8B68"/>
+    <ellipse cx="0" cy="-34" rx="44" ry="38" fill="#D4A273"/>
+    <ellipse cx="0" cy="-19" rx="24" ry="17" fill="#FBF6EC"/>
+    <circle cx="-16" cy="-40" r="6" fill="#231D18"/>
+    <circle cx="16" cy="-40" r="6" fill="#231D18"/>
+    <circle cx="-14" cy="-42" r="2.2" fill="#FFFFFF"/>
+    <circle cx="18" cy="-42" r="2.2" fill="#FFFFFF"/>
+    <ellipse cx="0" cy="-25" rx="8" ry="5.5" fill="#2C231E"/>
+    <path d="M0 -20 L0 -12 Q-8 -6 -14 -12 M0 -12 Q8 -6 14 -12" fill="none" stroke="#2C231E" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M-5 -10 Q0 2 5 -10 Z" fill="#E87A72"/>
+    <!-- Polaroid caption -->
+    <text x="0" y="99" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" fill="#1F1C18">Your Photo</text>
+    <text x="0" y="117" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#847B70">PNG · JPG · WEBP</text>
+  </g>
+  <!-- Cute sparkle next to polaroid -->
+  <path d="M242 92 L247 106 L261 111 L247 116 L242 130 L237 116 L223 111 L237 106 Z" fill="#D8941A"/>
+
+  <!-- FLOW ARROWS -->
+  <path d="M276 206 C318 182 332 148 370 148" fill="none" stroke="#3D8B68" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" marker-end="url(#arrowS)"/>
+  <path d="M282 240 L370 240" fill="none" stroke="#E85D3F" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowP)"/>
+  <path d="M276 274 C318 298 332 332 370 332" fill="none" stroke="#D8941A" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" marker-end="url(#arrowM)"/>
+
+  <!-- CARD 1: Live 2D Puppet (Sage) -->
+  <g transform="translate(388, 60)" filter="url(#pShadow)">
+    <rect width="268" height="360" rx="22" fill="#FFFDF9" stroke="#3D8B68" stroke-width="3.5"/>
+    <rect x="18" y="18" width="232" height="196" rx="14" fill="#EBF4EF"/>
+    <!-- Die-cut sticker pup with bounce arcs -->
+    <g transform="translate(134, 122)">
+      <ellipse cx="0" cy="64" rx="46" ry="9" fill="#3D8B68" opacity="0.18"/>
+      <g transform="rotate(-7)">
+        <!-- Crisp die-cut border hugging pup silhouette -->
+        <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round">
+          <ellipse cx="-36" cy="-18" rx="13" ry="27" transform="rotate(-18 -36 -18)"/>
+          <ellipse cx="36" cy="-18" rx="13" ry="27" transform="rotate(18 36 -18)"/>
+          <ellipse cx="0" cy="22" rx="34" ry="25"/>
+          <ellipse cx="0" cy="-22" rx="36" ry="31"/>
+        </g>
+        <!-- Pup -->
+        <ellipse cx="-36" cy="-18" rx="13" ry="27" transform="rotate(-18 -36 -18)" fill="#9E6B47"/>
+        <ellipse cx="36" cy="-18" rx="13" ry="27" transform="rotate(18 36 -18)" fill="#9E6B47"/>
+        <ellipse cx="0" cy="22" rx="34" ry="25" fill="#C79263"/>
+        <ellipse cx="0" cy="26" rx="20" ry="17" fill="#FBF6EC"/>
+        <path d="M-26 6 Q0 16 26 6 L0 26 Z" fill="#3D8B68"/>
+        <ellipse cx="0" cy="-22" rx="36" ry="31" fill="#D4A273"/>
+        <ellipse cx="0" cy="-10" rx="20" ry="14" fill="#FBF6EC"/>
+        <circle cx="-13" cy="-26" r="5" fill="#231D18"/>
+        <circle cx="13" cy="-26" r="5" fill="#231D18"/>
+        <circle cx="-15" cy="-28" r="1.8" fill="#FFFFFF"/>
+        <circle cx="11" cy="-28" r="1.8" fill="#FFFFFF"/>
+        <ellipse cx="0" cy="-15" rx="6" ry="4" fill="#2C231E"/>
+        <path d="M-4 -4 Q0 5 4 -4 Z" fill="#E87A72"/>
+      </g>
+      <!-- Bounce motion lines -->
+      <path d="M-74 -34 C-80 -18 -78 -2 -70 10" fill="none" stroke="#3D8B68" stroke-width="4" stroke-linecap="round"/>
+      <path d="M74 -38 C82 -24 82 -8 74 4" fill="none" stroke="#3D8B68" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <!-- Pill badge -->
+    <rect x="18" y="232" width="144" height="26" rx="13" fill="#E5F2EB"/>
+    <text x="90" y="249" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#2B6B4E">0 API KEY · OFFLINE</text>
+    <text x="18" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#1F1C18">Live 2D Puppet</text>
+    <text x="18" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">Instant local edge cutout</text>
+    <text x="18" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">with springy hop physics.</text>
+  </g>
+
+  <!-- CARD 2: AI Motion Loop (Cobalt) -->
+  <g transform="translate(684, 60)" filter="url(#pShadow)">
+    <rect width="268" height="360" rx="22" fill="#FFFDF9" stroke="#2E66B8" stroke-width="3.5"/>
+    <rect x="18" y="18" width="232" height="196" rx="14" fill="url(#filmBg)"/>
+    <!-- Filmstrip sprocket holes top & bottom -->
+    <rect x="30" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="64" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="98" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="132" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="166" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="200" y="28" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="30" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="64" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="98" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="132" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="166" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="200" y="194" width="18" height="10" rx="3" fill="#FFFFFF" opacity="0.28"/>
+    <!-- Animated looping frame -->
+    <g transform="translate(134, 114)">
+      <circle cx="0" cy="0" r="56" fill="#5F96E8" opacity="0.24"/>
+      <!-- Cute pup mid-hop silhouette -->
+      <ellipse cx="-30" cy="-16" rx="11" ry="22" transform="rotate(-24 -30 -16)" fill="#9E6B47"/>
+      <ellipse cx="30" cy="-16" rx="11" ry="22" transform="rotate(24 30 -16)" fill="#9E6B47"/>
+      <ellipse cx="0" cy="18" rx="30" ry="22" fill="#C79263"/>
+      <ellipse cx="0" cy="-18" rx="32" ry="26" fill="#D4A273"/>
+      <ellipse cx="0" cy="-8" rx="18" ry="12" fill="#FBF6EC"/>
+      <circle cx="-11" cy="-21" r="4.5" fill="#231D18"/>
+      <circle cx="11" cy="-21" r="4.5" fill="#231D18"/>
+      <ellipse cx="0" cy="-12" rx="5" ry="3.5" fill="#2C231E"/>
+      <!-- Play / loop badge -->
+      <circle cx="48" cy="36" r="18" fill="#E85D3F" stroke="#FFFDF9" stroke-width="3"/>
+      <polygon points="44,29 56,36 44,43" fill="#FFFDF9"/>
+      <!-- Loop arc -->
+      <path d="M-54 14 A 56 56 0 0 1 -10 -56" fill="none" stroke="#FFFDF9" stroke-width="3.5" stroke-dasharray="7 6" stroke-linecap="round" opacity="0.72"/>
+    </g>
+    <!-- Pill badge -->
+    <rect x="18" y="232" width="124" height="26" rx="13" fill="#E6EEF9"/>
+    <text x="80" y="249" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#214E91">FAL.AI VIDEO</text>
+    <text x="18" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#1F1C18">AI Motion Loop</text>
+    <text x="18" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">Seedance, Wan 2.2 or Kling</text>
+    <text x="18" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">+ optional BiRefNet matte.</text>
+  </g>
+
+  <!-- CARD 3: 3D Sculpted Toy (Marigold) -->
+  <g transform="translate(980, 60)" filter="url(#pShadow)">
+    <rect width="268" height="360" rx="22" fill="#FFFDF9" stroke="#D8941A" stroke-width="3.5"/>
+    <rect x="18" y="18" width="232" height="196" rx="14" fill="#FBF1DC"/>
+    <!-- 3D Turntable pedestal & orbit ring -->
+    <g transform="translate(134, 126)">
+      <ellipse cx="0" cy="48" rx="68" ry="18" fill="#E5C07B" stroke="#B77E14" stroke-width="3"/>
+      <ellipse cx="0" cy="42" rx="68" ry="18" fill="#F4D594" stroke="#B77E14" stroke-width="2.5"/>
+      <!-- Orbit wireframe ellipse -->
+      <ellipse cx="0" cy="4" rx="76" ry="26" transform="rotate(-10 0 4)" fill="none" stroke="#D8941A" stroke-width="2.2" stroke-dasharray="6 5" opacity="0.72"/>
+      <!-- Glossy 3D Vinyl-Toy figurine -->
+      <ellipse cx="-29" cy="-28" rx="12" ry="25" transform="rotate(-18 -29 -28)" fill="#9E6B47"/>
+      <ellipse cx="29" cy="-28" rx="12" ry="25" transform="rotate(18 29 -28)" fill="#9E6B47"/>
+      <ellipse cx="0" cy="14" rx="34" ry="28" fill="url(#vinylPup)" stroke="#6B421E" stroke-width="3"/>
+      <ellipse cx="0" cy="18" rx="20" ry="18" fill="#FFF4E3"/>
+      <ellipse cx="0" cy="-28" rx="35" ry="30" fill="url(#vinylPup)" stroke="#6B421E" stroke-width="3"/>
+      <!-- Vinyl toy specular shine -->
+      <ellipse cx="-14" cy="-42" rx="11" ry="6" transform="rotate(-24 -14 -42)" fill="#FFFFFF" opacity="0.62"/>
+      <ellipse cx="0" cy="-16" rx="19" ry="13" fill="#FFF4E3"/>
+      <circle cx="-12" cy="-30" r="5" fill="#1F1C18"/>
+      <circle cx="12" cy="-30" r="5" fill="#1F1C18"/>
+      <circle cx="-14" cy="-32" r="2" fill="#FFFFFF"/>
+      <circle cx="10" cy="-32" r="2" fill="#FFFFFF"/>
+      <ellipse cx="0" cy="-20" rx="5.5" ry="3.8" fill="#2C231E"/>
+      <!-- 3D rotation sparkle -->
+      <circle cx="72" cy="-14" r="6" fill="#E85D3F"/>
+      <path d="M-54 -48 L-50 -38 L-40 -34 L-50 -30 L-54 -20 L-58 -30 L-68 -34 L-58 -38 Z" fill="#D8941A"/>
+    </g>
+    <!-- Pill badge -->
+    <rect x="18" y="232" width="128" height="26" rx="13" fill="#FBF1DC"/>
+    <text x="82" y="249" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#9E630B">THREE.JS GLB</text>
+    <text x="18" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#1F1C18">3D Sculpted Toy</text>
+    <text x="18" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">Trellis 2 or Hunyuan 3D,</text>
+    <text x="18" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#5B544B">always alive in real-time 3D.</text>
+  </g>
+</svg>
