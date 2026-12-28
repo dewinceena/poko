@@ -7,6 +7,7 @@ import {
   KeyRound,
   Monitor,
   Moon,
+  MousePointerClick,
   PowerOff,
   Sun,
   Terminal,
@@ -14,7 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { FAL_3D_MODELS, FAL_VIDEO_MODELS } from '../../shared/falParsers';
-import type { AppSettings, PlatformInfo } from '../../shared/types';
+import type { AppSettings, DodgeCursorMode, PlatformInfo } from '../../shared/types';
 import { pokoApi, isElectronRuntime } from '../api';
 
 interface SettingsDrawerProps {
@@ -37,6 +38,7 @@ export function SettingsDrawer({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [copiedRules, setCopiedRules] = useState(false);
+  const [copiedBinds, setCopiedBinds] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
   useEffect(() => {
@@ -67,6 +69,13 @@ export function SettingsDrawer({
     await navigator.clipboard.writeText(platformInfo.hyprlandRulesSnippet);
     setCopiedRules(true);
     setTimeout(() => setCopiedRules(false), 2000);
+  };
+
+  const handleCopyBinds = async () => {
+    if (!platformInfo?.hyprlandKeybindsSnippet) return;
+    await navigator.clipboard.writeText(platformInfo.hyprlandKeybindsSnippet);
+    setCopiedBinds(true);
+    setTimeout(() => setCopiedBinds(false), 2000);
   };
 
   return (
@@ -252,6 +261,66 @@ export function SettingsDrawer({
 
           <hr className="border-[var(--border-subtle)]" />
 
+          {/* Sticker Mode & Moving Pets */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <MousePointerClick className="w-4 h-4 text-[var(--accent-persimmon)]" />
+              <h3 className="text-[13px] font-bold">Sticker Mode &amp; Moving Pets</h3>
+            </div>
+
+            <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
+              Your pets run as a pure click-through sticker overlay — clicks, scrolling, and typing always pass straight to your apps.
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                When mouse hovers over a pet
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'off', label: 'Stay Put' },
+                    { id: 'ghost', label: 'Fade Only' },
+                    { id: 'dodge', label: 'Step Aside' },
+                  ] as Array<{ id: DodgeCursorMode; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void onSaveSettings({ dodgeCursorMode: opt.id })}
+                    className={`py-2 rounded-xl border text-[12px] font-semibold cursor-pointer transition ${
+                      settings.dodgeCursorMode === opt.id
+                        ? 'border-[var(--accent-persimmon)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] shadow-[0_2px_0_var(--accent-persimmon)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between cursor-pointer pt-1">
+              <div>
+                <div className="text-[12.5px] font-medium text-[var(--ink-primary)]">
+                  Global Quick-Move Shortcuts
+                </div>
+                <div className="text-[11px] text-[var(--ink-muted)]">
+                  <code className="font-mono-num">Ctrl+Alt+M</code> to drag pets ·{' '}
+                  <code className="font-mono-num">Ctrl+Alt+H</code> to hop aside
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.globalShortcuts}
+                onChange={(e) => void onSaveSettings({ globalShortcuts: e.target.checked })}
+                className="accent-[var(--accent-persimmon)] w-4 h-4 shrink-0"
+              />
+            </label>
+          </section>
+
+          <hr className="border-[var(--border-subtle)]" />
+
           {/* Background & Performance */}
           <section className="space-y-3">
             <div className="flex items-center gap-2">
@@ -352,6 +421,14 @@ export function SettingsDrawer({
                     {platformInfo.monitors.map((m) => `${m.width}×${m.height}`).join(', ')}
                   </span>
                 </div>
+                {platformInfo.layerShellActive && (
+                  <div className="flex justify-between items-center pt-1">
+                    <span className="text-[var(--ink-muted)]">Overlay Engine</span>
+                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-sage-soft)] text-[var(--accent-sage)]">
+                      Layer-Shell (100% click-through)
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -383,6 +460,27 @@ export function SettingsDrawer({
                 <p className="text-[11.5px] text-[var(--ink-muted)] leading-relaxed">
                   Poko automatically applies these rules at runtime via <code className="font-mono-num">hyprctl</code>. You can optionally paste them into <code className="font-mono-num">~/.config/hypr/hyprland.conf</code>; Poko never edits your config file.
                 </p>
+
+                {platformInfo.hyprlandKeybindsSnippet && (
+                  <div className="space-y-2 pt-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
+                        <Terminal className="w-3.5 h-3.5" />
+                        Optional Hyprland Keybinds
+                      </span>
+                      <button
+                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent-persimmon)] hover:underline cursor-pointer"
+                        onClick={handleCopyBinds}
+                      >
+                        {copiedBinds ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedBinds ? 'Copied!' : 'Copy binds'}
+                      </button>
+                    </div>
+                    <pre className="p-3 rounded-xl bg-[#1F1C18] text-[#F4EFE6] text-[10.5px] font-mono-num overflow-x-auto leading-relaxed">
+                      {platformInfo.hyprlandKeybindsSnippet}
+                    </pre>
+                  </div>
+                )}
               </div>
             )}
 

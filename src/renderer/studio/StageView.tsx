@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
   Clock,
   Eye,
   EyeOff,
@@ -517,6 +518,18 @@ export function StageView({
                         </button>
                       ))}
                     </div>
+                    <button
+                      onClick={() =>
+                        updateSelected({
+                          x: selectedInstance.x < 50 ? 85 : 15,
+                          y: Math.max(16, Math.min(90, selectedInstance.y)),
+                        })
+                      }
+                      className="poko-btn-secondary w-full text-[12px]"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      Move to Other Side
+                    </button>
                   </div>
 
                   <div className="space-y-3">

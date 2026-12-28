@@ -60,8 +60,15 @@ If you prefer persistent rules in your Hyprland config, copy this snippet (also 
 
 ```ini
 # Hyprland 0.53+
-windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_focus true, move 0 0, size 100% 100%, match:title ^(Poko Overlay)$
-windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, move 0 0, size 100% 100%, match:title ^(Poko Overlay \(Drag\))$
+windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Poko Overlay)$
+windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Poko Overlay \(Drag\))$
+```
+
+Optional quick-move keybinds for Hyprland (`~/.config/hypr/hyprland.conf`):
+
+```ini
+bind = SUPER SHIFT, M, exec, poko --move
+bind = SUPER SHIFT, H, exec, poko --hop
 ```
 
 > **Tip:** Want Poko to start quietly in the tray when you log in? Toggle **Settings → Background & Performance → Launch on login (background)**. Poko automatically detects when it's running from an AppImage and writes the real AppImage path into `~/.config/autostart/poko.desktop` so autostart survives reboots!
@@ -269,6 +276,9 @@ Supported CLI flags:
 poko                          # Normal launch (opens Studio + live overlay)
 poko --background             # Start quietly in tray + overlay (skips Studio window)
 poko --tray                   # Alias for --background
+poko --move                   # Toggle Drag/Move mode over live apps (Esc or click outside to lock)
+poko --hop                    # Hop pets immediately to the opposite side of the screen
+poko --toggle                 # Toggle live overlay on/off
 poko --ozone-platform=x11     # Force X11 backend on Linux
 poko --ozone-platform=wayland # Force Wayland backend on Linux
 ```

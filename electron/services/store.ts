@@ -10,9 +10,28 @@ export function normalizeState(raw: unknown): PokoState {
   }
 
   const obj = raw as Partial<PokoState>;
+  const rawSettings: Partial<AppSettings> =
+    obj.settings && typeof obj.settings === 'object' ? obj.settings : {};
+  const rawVersion = Number(rawSettings.settingsVersion ?? 1);
+  const migratedFromV1 = !Number.isFinite(rawVersion) || rawVersion < 2;
+  const dodgeMode = migratedFromV1
+    ? 'off'
+    : rawSettings.dodgeCursorMode === 'dodge' ||
+        rawSettings.dodgeCursorMode === 'ghost' ||
+        rawSettings.dodgeCursorMode === 'off'
+      ? rawSettings.dodgeCursorMode
+      : DEFAULT_SETTINGS.dodgeCursorMode;
+  const globalShortcuts =
+    typeof rawSettings.globalShortcuts === 'boolean'
+      ? rawSettings.globalShortcuts
+      : DEFAULT_SETTINGS.globalShortcuts;
+
   const settings: AppSettings = {
     ...DEFAULT_SETTINGS,
-    ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
+    ...rawSettings,
+    dodgeCursorMode: dodgeMode,
+    globalShortcuts,
+    settingsVersion: 2,
   };
 
   let companions: CompanionAsset[] = Array.isArray(obj.companions)

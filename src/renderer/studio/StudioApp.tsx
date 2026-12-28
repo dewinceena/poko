@@ -165,7 +165,7 @@ export function StudioApp() {
                 ? 'bg-[var(--accent-cobalt-soft)] text-[var(--accent-cobalt)] border-[var(--accent-cobalt)]'
                 : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-strong)] hover:bg-[var(--bg-sunken)]'
             }`}
-            title="Temporarily unlock overlay so you can drag pets directly on your desktop"
+            title="Temporarily unlock overlay to drag or corner-snap pets (Esc or click outside to lock back to click-through sticker mode)"
           >
             <Move className="w-3.5 h-3.5" />
             {dragOn ? 'Dragging Live' : 'Drag on Screen'}
@@ -176,17 +176,17 @@ export function StudioApp() {
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[11px] text-[12.5px] font-semibold border cursor-pointer transition ${
               overlayOn
                 ? 'bg-[var(--accent-sage)] text-[#FFFDF9] border-[#2C6C50] shadow-[0_2px_0_#2C6C50]'
-                : 'bg-[var(--bg-sunken)] text-[var(--ink-secondary)] border-[var(--border-strong)]'
+                : 'bg-[var(--accent-persimmon)] text-[#FFFDF9] border-[var(--accent-persimmon-deep)] shadow-[0_2px_0_var(--accent-persimmon-deep)] hover:brightness-105'
             }`}
           >
             <Power className="w-3.5 h-3.5" />
-            {overlayOn ? 'Live ON' : 'Live OFF'}
+            {overlayOn ? 'Pets Live' : 'Start Pets'}
           </button>
 
           <button
             onClick={() => void pokoApi.hideToBackground()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] text-[12.5px] font-semibold border cursor-pointer transition bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:bg-[var(--bg-sunken)]"
-            title="Close Studio to free RAM while keeping Poko running quietly in the tray"
+            title="Start pets on desktop and run Poko in the background"
           >
             <Minimize2 className="w-3.5 h-3.5" />
             Background

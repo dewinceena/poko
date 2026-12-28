@@ -7,6 +7,7 @@ import {
   Tray,
   app,
   dialog,
+  globalShortcut,
   ipcMain,
   protocol,
   screen,
@@ -14,19 +15,23 @@ import {
 import type {
   AppSettings,
   CompanionAsset,
+  DodgeCursorMode,
   Fal3dRequest,
   FalCutoutRequest,
   FalJobProgress,
   FalVideoRequest,
   PokoState,
+  ScreenCorner,
   StageInstance,
   UploadedLocalFile,
 } from '../src/shared/types';
+import { computeCornerInstances, computeHopInstances } from '../src/shared/placement';
 import { LibraryService, POKO_ASSET_SCHEME } from './services/library';
 import { PokoStore } from './services/store';
 import { FalService } from './services/fal';
 import {
   OverlayController,
+  getGlobalCursorPoint,
   getPlatformInfo,
   resolveLinuxAutostartExec,
 } from './platform/overlay';
@@ -74,32 +79,139 @@ let tray: Tray | null = null;
 let isQuitting = false;
 let lastTrayKey = '';
 let cursorTimer: NodeJS.Timeout | null = null;
+let cursorPollInFlight = false;
+let lastCursorPayload: { x: number; y: number; inside: boolean } | null = null;
+let lastCursorNorm: { x: number; y: number } | null = null;
+let shortcutsRegistered = { toggleMove: false, hopPets: false };
+
+const SHORTCUT_TOGGLE_MOVE = 'CommandOrControl+Alt+M';
+const SHORTCUT_HOP_PETS = 'CommandOrControl+Alt+H';
 
 function syncCursorPolling(state: PokoState): void {
   const needsCursor =
     state.settings.overlayEnabled &&
     !state.settings.overlayInteractive &&
-    state.instances.some((inst) => inst.enabled && inst.behavior === 'cursor_buddy');
+    (state.settings.dodgeCursorMode !== 'off' ||
+      state.instances.some((inst) => inst.enabled && inst.behavior === 'cursor_buddy'));
 
   if (!needsCursor) {
     if (cursorTimer) {
       clearInterval(cursorTimer);
       cursorTimer = null;
     }
+    cursorPollInFlight = false;
+    lastCursorPayload = null;
     return;
   }
 
   if (cursorTimer) return;
 
   cursorTimer = setInterval(() => {
-    const win = overlay?.getWindow();
-    if (!win || win.isDestroyed()) return;
-    const pt = screen.getCursorScreenPoint();
-    const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
-    const nx = Math.max(0, Math.min(1, (pt.x - x) / Math.max(1, width)));
-    const ny = Math.max(0, Math.min(1, (pt.y - y) / Math.max(1, height)));
-    win.webContents.send('poko:cursor-point', { x: nx, y: ny });
-  }, 100);
+    if (cursorPollInFlight) return;
+    const windows = overlay?.getWindows() ?? [];
+    if (windows.length === 0) return;
+    cursorPollInFlight = true;
+
+    void getGlobalCursorPoint()
+      .then((pt) => {
+        if (!pt) return;
+        const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
+        const inside = pt.x >= x && pt.x <= x + width && pt.y >= y && pt.y <= y + height;
+        const nx = Math.max(0, Math.min(1, (pt.x - x) / Math.max(1, width)));
+        const ny = Math.max(0, Math.min(1, (pt.y - y) / Math.max(1, height)));
+        const rx = Math.round(nx * 1000) / 1000;
+        const ry = Math.round(ny * 1000) / 1000;
+        lastCursorNorm = inside ? { x: rx, y: ry } : null;
+
+        if (
+          lastCursorPayload &&
+          lastCursorPayload.x === rx &&
+          lastCursorPayload.y === ry &&
+          lastCursorPayload.inside === inside
+        ) {
+          return;
+        }
+        lastCursorPayload = { x: rx, y: ry, inside };
+        for (const win of overlay?.getWindows() ?? []) {
+          if (!win.isDestroyed()) {
+            win.webContents.send('poko:cursor-point', lastCursorPayload);
+          }
+        }
+      })
+      .finally(() => {
+        cursorPollInFlight = false;
+      });
+  }, 90);
+}
+
+function toggleOverlayInteractive(): PokoState {
+  const cur = store.getState();
+  const nextInteractive = !cur.settings.overlayInteractive;
+  const next = store.updateSettings({
+    overlayInteractive: nextInteractive,
+    ...(nextInteractive ? { overlayEnabled: true } : {}),
+  });
+  if (nextInteractive) overlay.setEnabled(true);
+  overlay.setInteractive(nextInteractive);
+  broadcastState(next);
+  return next;
+}
+
+function toggleOverlayEnabled(): PokoState {
+  const cur = store.getState();
+  const nextEnabled = !cur.settings.overlayEnabled;
+  const next = store.updateSettings({
+    overlayEnabled: nextEnabled,
+    ...(nextEnabled ? {} : { overlayInteractive: false }),
+  });
+  overlay.setEnabled(nextEnabled);
+  if (!nextEnabled) overlay.setInteractive(false);
+  broadcastState(next);
+  return next;
+}
+
+function hopPetsOutOfWay(instanceId?: string): PokoState {
+  const cur = store.getState();
+  const nextInstances = computeHopInstances(cur.instances, instanceId, lastCursorNorm);
+  const next = store.saveState({ instances: nextInstances });
+  broadcastState(next);
+  return next;
+}
+
+function movePetsToCorner(corner: ScreenCorner, instanceId?: string): PokoState {
+  const cur = store.getState();
+  const nextInstances = computeCornerInstances(cur.instances, corner, instanceId);
+  const next = store.saveState({ instances: nextInstances });
+  broadcastState(next);
+  return next;
+}
+
+function syncGlobalShortcuts(enabled: boolean): void {
+  try {
+    globalShortcut.unregisterAll();
+  } catch {
+    // ignore
+  }
+  shortcutsRegistered = { toggleMove: false, hopPets: false };
+  if (!enabled) return;
+
+  try {
+    shortcutsRegistered.toggleMove = globalShortcut.register(SHORTCUT_TOGGLE_MOVE, () => {
+      toggleOverlayInteractive();
+    });
+  } catch {
+    shortcutsRegistered.toggleMove = false;
+  }
+
+  try {
+    shortcutsRegistered.hopPets = globalShortcut.register(SHORTCUT_HOP_PETS, () => {
+      if (store.getState().instances.some((i) => i.enabled)) {
+        hopPetsOutOfWay();
+      }
+    });
+  } catch {
+    shortcutsRegistered.hopPets = false;
+  }
 }
 
 function syncLinuxAutostart(enabled: boolean): void {
@@ -141,11 +253,13 @@ function syncLinuxAutostart(enabled: boolean): void {
 }
 
 function broadcastState(state: PokoState): void {
-  const windows = [studioWin, overlay?.getWindow()].filter(
-    (w): w is BrowserWindow => Boolean(w && !w.isDestroyed())
-  );
-  for (const w of windows) {
-    w.webContents.send('poko:state-updated', state);
+  const candidates = [studioWin, ...(overlay?.getWindows() ?? [])];
+  const seen = new Set<BrowserWindow>();
+  for (const w of candidates) {
+    if (w && !w.isDestroyed() && !seen.has(w)) {
+      seen.add(w);
+      w.webContents.send('poko:state-updated', state);
+    }
   }
   updateTrayMenu(state);
   syncCursorPolling(state);
@@ -159,11 +273,13 @@ function broadcastFalProgress(progress: FalJobProgress): void {
 
 function broadcastSummon(instanceId: string, durationSeconds = 8): void {
   const untilMs = Date.now() + Math.max(2, durationSeconds) * 1000;
-  const windows = [studioWin, overlay?.getWindow()].filter(
-    (w): w is BrowserWindow => Boolean(w && !w.isDestroyed())
-  );
-  for (const w of windows) {
-    w.webContents.send('poko:summon', { instanceId, untilMs });
+  const candidates = [studioWin, ...(overlay?.getWindows() ?? [])];
+  const seen = new Set<BrowserWindow>();
+  for (const w of candidates) {
+    if (w && !w.isDestroyed() && !seen.has(w)) {
+      seen.add(w);
+      w.webContents.send('poko:summon', { instanceId, untilMs });
+    }
   }
 }
 
@@ -218,9 +334,14 @@ function registerAssetProtocol(): void {
 
 function updateTrayMenu(state: PokoState, force = false): void {
   if (!tray) return;
-  const key = `${state.settings.overlayEnabled}:${state.settings.overlayInteractive}:${state.settings.lowPowerMode}`;
+  const key = `${state.settings.overlayEnabled}:${state.settings.overlayInteractive}:${state.settings.lowPowerMode}:${state.settings.dodgeCursorMode}:${state.settings.globalShortcuts}:${shortcutsRegistered.toggleMove}:${shortcutsRegistered.hopPets}`;
   if (!force && key === lastTrayKey) return;
   lastTrayKey = key;
+
+  const setDodgeMode = (mode: DodgeCursorMode) => {
+    const next = store.updateSettings({ dodgeCursorMode: mode });
+    broadcastState(next);
+  };
 
   const menu = Menu.buildFromTemplate([
     {
@@ -231,7 +352,7 @@ function updateTrayMenu(state: PokoState, force = false): void {
     },
     { type: 'separator' },
     {
-      label: 'Live Desktop Overlay',
+      label: 'Live Desktop Overlay (Click-Through)',
       type: 'checkbox',
       checked: state.settings.overlayEnabled,
       click: (item) => {
@@ -245,7 +366,9 @@ function updateTrayMenu(state: PokoState, force = false): void {
       },
     },
     {
-      label: 'Drag on Screen Mode',
+      label: shortcutsRegistered.toggleMove
+        ? 'Move / Drag Pets on Screen (Ctrl+Alt+M)'
+        : 'Move / Drag Pets on Screen',
       type: 'checkbox',
       checked: state.settings.overlayInteractive,
       click: (item) => {
@@ -257,6 +380,37 @@ function updateTrayMenu(state: PokoState, force = false): void {
         overlay.setInteractive(item.checked);
         broadcastState(next);
       },
+    },
+    {
+      label: shortcutsRegistered.hopPets
+        ? 'Move Pets Out of Way (Other Side) (Ctrl+Alt+H)'
+        : 'Move Pets Out of Way (Other Side)',
+      click: () => {
+        hopPetsOutOfWay();
+      },
+    },
+    {
+      label: 'Dodge Mouse Cursor',
+      submenu: [
+        {
+          label: 'Step Aside & Ghost',
+          type: 'radio',
+          checked: state.settings.dodgeCursorMode === 'dodge',
+          click: () => setDodgeMode('dodge'),
+        },
+        {
+          label: 'Fade Translucent',
+          type: 'radio',
+          checked: state.settings.dodgeCursorMode === 'ghost',
+          click: () => setDodgeMode('ghost'),
+        },
+        {
+          label: 'Off (Stay Put)',
+          type: 'radio',
+          checked: state.settings.dodgeCursorMode === 'off',
+          click: () => setDodgeMode('off'),
+        },
+      ],
     },
     {
       label: 'Eco Mode (24 FPS / Low Power)',
@@ -303,6 +457,10 @@ function createStudioWindow(): BrowserWindow {
   // while the lightweight overlay + tray stay alive in the background.
   win.on('closed', () => {
     studioWin = null;
+    if (!isQuitting && !overlay?.getWindow()) {
+      isQuitting = true;
+      app.quit();
+    }
   });
 
   if (isDev) {
@@ -328,6 +486,10 @@ function showStudioWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('poko:get-state', () => store.getState());
 
+  ipcMain.on('poko:overlay-hit-rects', (e, rects: string) => {
+    overlay?.setHitRects(e.sender, rects);
+  });
+
   ipcMain.handle('poko:save-state', (_e, partial: Partial<PokoState>) => {
     const next = store.saveState(partial);
     overlay.setEnabled(next.settings.overlayEnabled);
@@ -343,6 +505,12 @@ function registerIpc(): void {
     }
     if (partial.overlayInteractive !== undefined) {
       overlay.setInteractive(next.settings.overlayInteractive);
+    }
+    if (partial.lowPowerMode !== undefined) {
+      overlay.setLowPowerMode(next.settings.lowPowerMode);
+    }
+    if (partial.globalShortcuts !== undefined) {
+      syncGlobalShortcuts(next.settings.globalShortcuts);
     }
     if (partial.launchOnLogin !== undefined) {
       if (process.platform === 'linux') {
@@ -430,7 +598,21 @@ function registerIpc(): void {
     return next;
   });
 
+  ipcMain.handle('poko:hop-pets', (_e, instanceId?: string) => hopPetsOutOfWay(instanceId));
+
+  ipcMain.handle('poko:move-pets-to-corner', (_e, corner: ScreenCorner, instanceId?: string) =>
+    movePetsToCorner(corner, instanceId)
+  );
+
   ipcMain.handle('poko:hide-to-background', () => {
+    const next = store.updateSettings({
+      overlayEnabled: true,
+      overlayInteractive: false,
+    });
+    overlay.setEnabled(true);
+    overlay.setInteractive(false);
+    broadcastState(next);
+
     if (studioWin && !studioWin.isDestroyed()) {
       studioWin.close();
     }
@@ -442,7 +624,12 @@ function registerIpc(): void {
     app.quit();
   });
 
-  ipcMain.handle('poko:get-platform-info', () => getPlatformInfo());
+  ipcMain.handle('poko:get-platform-info', () =>
+    getPlatformInfo({
+      shortcutsRegistered,
+      layerShellActive: overlay?.isLayerShellActive(),
+    })
+  );
 
   ipcMain.handle('poko:save-data-url', (_e, dataUrl: string, baseName: string, ext: string) => {
     return library.saveDataUrl(dataUrl, baseName, ext || '.png');
@@ -501,6 +688,18 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
+    if (argv.includes('--move') || argv.includes('--drag') || argv.includes('--toggle-move')) {
+      if (store && overlay) toggleOverlayInteractive();
+      return;
+    }
+    if (argv.includes('--hop') || argv.includes('--dodge') || argv.includes('--nudge')) {
+      if (store && overlay) hopPetsOutOfWay();
+      return;
+    }
+    if (argv.includes('--toggle') || argv.includes('--toggle-overlay')) {
+      if (store && overlay) toggleOverlayEnabled();
+      return;
+    }
     const invokedHidden = argv.includes('--background') || argv.includes('--tray');
     if (!invokedHidden) {
       showStudioWindow();
@@ -536,15 +735,31 @@ if (!gotLock) {
     }
 
     const openStudio = (!startHiddenArg && !state.settings.startInBackground) || !tray;
+    let initialState = state;
     if (openStudio) {
+      if (state.settings.overlayEnabled || state.settings.overlayInteractive) {
+        initialState = store.updateSettings({
+          overlayEnabled: false,
+          overlayInteractive: false,
+        });
+        updateTrayMenu(initialState, true);
+      }
       createStudioWindow();
-    }
-
-    if (state.settings.overlayEnabled) {
+    } else {
+      if (!state.settings.overlayEnabled || state.settings.overlayInteractive) {
+        initialState = store.updateSettings({
+          overlayEnabled: true,
+          overlayInteractive: false,
+        });
+        updateTrayMenu(initialState, true);
+      }
       overlay.setEnabled(true);
-      overlay.setInteractive(state.settings.overlayInteractive);
+      overlay.setInteractive(false);
     }
-    syncCursorPolling(state);
+    syncGlobalShortcuts(initialState.settings.globalShortcuts);
+    overlay.setLowPowerMode(initialState.settings.lowPowerMode);
+    updateTrayMenu(initialState, true);
+    syncCursorPolling(initialState);
 
     screen.on('display-metrics-changed', () => {
       overlay.syncBoundsToPrimary();
@@ -555,6 +770,15 @@ if (!gotLock) {
       if (cursorTimer) {
         clearInterval(cursorTimer);
         cursorTimer = null;
+      }
+      overlay?.destroy();
+    });
+
+    app.on('will-quit', () => {
+      try {
+        globalShortcut.unregisterAll();
+      } catch {
+        // ignore
       }
     });
 

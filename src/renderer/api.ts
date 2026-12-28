@@ -4,9 +4,11 @@ import type {
   FalJobProgress,
   PokoAPI,
   PokoState,
+  ScreenCorner,
   StageInstance,
   UploadedLocalFile,
 } from '../shared/types';
+import { computeCornerInstances, computeHopInstances } from '../shared/placement';
 import { createDefaultStageInstance, createInitialState } from '../shared/starters';
 
 declare global {
@@ -104,7 +106,26 @@ function createBrowserFallbackApi(): PokoAPI {
           ...(interactive ? { overlayEnabled: true } : {}),
         },
       }),
-    hideToBackground: async () => {},
+    hopPetsOutOfWay: async (instanceId?: string) =>
+      persist({
+        ...state,
+        instances: computeHopInstances(state.instances, instanceId),
+      }),
+    movePetsToCorner: async (corner: ScreenCorner, instanceId?: string) =>
+      persist({
+        ...state,
+        instances: computeCornerInstances(state.instances, corner, instanceId),
+      }),
+    hideToBackground: async () => {
+      persist({
+        ...state,
+        settings: {
+          ...state.settings,
+          overlayEnabled: true,
+          overlayInteractive: false,
+        },
+      });
+    },
     quitApp: async () => {},
     getPlatformInfo: async () => ({
       platform: 'linux',
@@ -127,8 +148,13 @@ function createBrowserFallbackApi(): PokoAPI {
       ],
       hyprlandRulesSnippet: [
         '# ~/.config/hypr/hyprland.conf (Hyprland 0.53+, applied automatically at runtime)',
-        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_focus true, move 0 0, size 100% 100%, match:title ^(Poko Overlay)$',
-        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, move 0 0, size 100% 100%, match:title ^(Poko Overlay \\(Drag\\))$',
+        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Poko Overlay)$',
+        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Poko Overlay \\(Drag\\))$',
+      ].join('\n'),
+      hyprlandKeybindsSnippet: [
+        '# Optional quick-move shortcuts for Hyprland (~/.config/hypr/hyprland.conf)',
+        'bind = SUPER SHIFT, M, exec, poko --move',
+        'bind = SUPER SHIFT, H, exec, poko --hop',
       ].join('\n'),
       hasEnvFalKey: false,
     }),
@@ -178,6 +204,7 @@ function createBrowserFallbackApi(): PokoAPI {
     },
     onCursorPoint: () => () => {},
     onNudgeFrame: () => () => {},
+    setOverlayHitRects: () => {},
   };
 }
 

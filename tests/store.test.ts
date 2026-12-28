@@ -30,6 +30,11 @@ describe('PokoStore', () => {
     expect(state.settings.theme).toBe('light');
     expect(state.settings.lowPowerMode).toBe(true);
     expect(state.settings.startInBackground).toBe(false);
+    expect(state.settings.overlayEnabled).toBe(false);
+    expect(state.settings.overlayInteractive).toBe(false);
+    expect(state.settings.dodgeCursorMode).toBe('off');
+    expect(state.settings.globalShortcuts).toBe(true);
+    expect(state.settings.settingsVersion).toBe(2);
   });
 
   it('adds, stages, updates, and deletes custom companions cleanly', () => {
@@ -56,13 +61,24 @@ describe('PokoStore', () => {
     expect(removedAssetUrls).toContain('poko-asset://library/nori.glb');
   });
 
-  it('clamps out-of-range instance coordinates and restores starters if empty', () => {
-    const normalized = normalizeState({
+  it('clamps out-of-range instance coordinates and migrates legacy dodgeCursorMode to off', () => {
+    const migrated = normalizeState({
       companions: [],
       instances: [],
-      settings: { theme: 'dark' },
+      settings: { theme: 'dark', dodgeCursorMode: 'dodge' },
     });
-    expect(normalized.companions.length).toBeGreaterThanOrEqual(3);
-    expect(normalized.settings.theme).toBe('dark');
+    expect(migrated.companions.length).toBeGreaterThanOrEqual(3);
+    expect(migrated.settings.theme).toBe('dark');
+    expect(migrated.settings.dodgeCursorMode).toBe('off');
+    expect(migrated.settings.settingsVersion).toBe(2);
+    expect(migrated.settings.globalShortcuts).toBe(true);
+
+    const preserved = normalizeState({
+      companions: [],
+      instances: [],
+      settings: { settingsVersion: 2, dodgeCursorMode: 'ghost' },
+    });
+    expect(preserved.settings.dodgeCursorMode).toBe('ghost');
+    expect(preserved.settings.settingsVersion).toBe(2);
   });
 });

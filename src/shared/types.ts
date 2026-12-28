@@ -41,6 +41,10 @@ export type PresenceMode = 'always' | 'peekaboo' | 'schedule' | 'break_reminder'
 
 export type ProceduralMood = 'idle' | 'happy' | 'curious' | 'sleepy' | 'spin';
 
+export type DodgeCursorMode = 'dodge' | 'ghost' | 'off';
+
+export type ScreenCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 export interface StageInstance {
   id: string;
   companionId: string;
@@ -78,6 +82,9 @@ export interface AppSettings {
   launchOnLogin: boolean;
   lowPowerMode: boolean;
   startInBackground: boolean;
+  dodgeCursorMode: DodgeCursorMode;
+  globalShortcuts: boolean;
+  settingsVersion?: number;
 }
 
 export interface MonitorInfo {
@@ -100,9 +107,12 @@ export interface PlatformInfo {
   isWindows: boolean;
   monitors: MonitorInfo[];
   hyprlandRulesSnippet: string;
+  hyprlandKeybindsSnippet?: string;
   hyprlandVersion?: string;
   hyprlandRulesApplied?: boolean;
   hasEnvFalKey: boolean;
+  shortcutsRegistered?: { toggleMove: boolean; hopPets: boolean };
+  layerShellActive?: boolean;
 }
 
 export interface PokoState {
@@ -169,6 +179,8 @@ export interface PokoAPI {
   summonInstance: (instanceId: string, durationSeconds?: number) => Promise<void>;
   setOverlayEnabled: (enabled: boolean) => Promise<PokoState>;
   setOverlayInteractive: (interactive: boolean) => Promise<PokoState>;
+  hopPetsOutOfWay: (instanceId?: string) => Promise<PokoState>;
+  movePetsToCorner: (corner: ScreenCorner, instanceId?: string) => Promise<PokoState>;
   hideToBackground: () => Promise<void>;
   quitApp: () => Promise<void>;
   getPlatformInfo: () => Promise<PlatformInfo>;
@@ -182,6 +194,8 @@ export interface PokoAPI {
   onStateUpdated: (cb: (state: PokoState) => void) => () => void;
   onFalProgress: (cb: (progress: FalJobProgress) => void) => () => void;
   onSummon: (cb: (payload: { instanceId: string; untilMs: number }) => void) => () => void;
-  onCursorPoint: (cb: (pt: { x: number; y: number }) => void) => () => void;
+  onCursorPoint: (cb: (pt: { x: number; y: number; inside?: boolean }) => void) => () => void;
   onNudgeFrame: (cb: () => void) => () => void;
+  /** Overlay only: pet hit boxes ("x,y,w,h;...") that should catch the mouse. */
+  setOverlayHitRects: (rects: string) => void;
 }

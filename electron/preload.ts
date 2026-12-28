@@ -8,6 +8,7 @@ import type {
   FalVideoRequest,
   PokoAPI,
   PokoState,
+  ScreenCorner,
   StageInstance,
 } from '../src/shared/types';
 
@@ -26,6 +27,9 @@ const api: PokoAPI = {
   setOverlayEnabled: (enabled: boolean) => ipcRenderer.invoke('poko:set-overlay-enabled', enabled),
   setOverlayInteractive: (interactive: boolean) =>
     ipcRenderer.invoke('poko:set-overlay-interactive', interactive),
+  hopPetsOutOfWay: (instanceId?: string) => ipcRenderer.invoke('poko:hop-pets', instanceId),
+  movePetsToCorner: (corner: ScreenCorner, instanceId?: string) =>
+    ipcRenderer.invoke('poko:move-pets-to-corner', corner, instanceId),
   hideToBackground: () => ipcRenderer.invoke('poko:hide-to-background'),
   quitApp: () => ipcRenderer.invoke('poko:quit-app'),
   getPlatformInfo: () => ipcRenderer.invoke('poko:get-platform-info'),
@@ -53,8 +57,11 @@ const api: PokoAPI = {
     ipcRenderer.on('poko:summon', listener);
     return () => ipcRenderer.removeListener('poko:summon', listener);
   },
-  onCursorPoint: (cb: (pt: { x: number; y: number }) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, pt: { x: number; y: number }) => cb(pt);
+  onCursorPoint: (cb: (pt: { x: number; y: number; inside?: boolean }) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      pt: { x: number; y: number; inside?: boolean }
+    ) => cb(pt);
     ipcRenderer.on('poko:cursor-point', listener);
     return () => ipcRenderer.removeListener('poko:cursor-point', listener);
   },
@@ -63,6 +70,7 @@ const api: PokoAPI = {
     ipcRenderer.on('poko:nudge-frame', listener);
     return () => ipcRenderer.removeListener('poko:nudge-frame', listener);
   },
+  setOverlayHitRects: (rects: string) => ipcRenderer.send('poko:overlay-hit-rects', rects),
 };
 
 contextBridge.exposeInMainWorld('poko', api);

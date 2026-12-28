@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildHyprlandBatchCommands,
+  buildHyprlandKeybindsSnippet,
   buildHyprlandRulesSnippet,
+  parseHyprlandCursorPos,
   parseHyprlandVersion,
   resolveLinuxAutostartExec,
   usesModernHyprlandRules,
@@ -31,15 +33,39 @@ describe('Hyprland version & rule helpers', () => {
     const snippet = buildHyprlandRulesSnippet(true);
     expect(snippet).toContain('windowrule =');
     expect(snippet).toContain('match:title');
+    expect(snippet).toContain('no_focus true');
+    expect(snippet).toContain('no_initial_focus true');
+    expect(snippet).toContain('no_follow_mouse true');
+    expect(snippet).toContain('no_dim true');
     expect(snippet).not.toContain('windowrulev2');
 
     const batch = buildHyprlandBatchCommands(true);
     expect(batch).toContain('Poko Overlay');
     expect(batch).toContain('Poko Overlay \\(Drag\\)');
+    expect(batch).toContain('no_initial_focus true');
+    expect(batch).toContain('no_follow_mouse true');
     expect(batch).not.toContain('windowrulev2');
 
     const legacy = buildHyprlandRulesSnippet(false);
     expect(legacy).toContain('windowrulev2');
+    expect(legacy).toContain('nofocus');
+    expect(legacy).toContain('noinitialfocus');
+    expect(legacy).toContain('nofollowmouse');
+    expect(legacy).toContain('Poko Overlay \\(Drag\\)');
+  });
+
+  it('parses Hyprland cursorpos in JSON and plain text formats', () => {
+    expect(parseHyprlandCursorPos('{"x": 960, "y": 540}')).toEqual({ x: 960, y: 540 });
+    expect(parseHyprlandCursorPos('at: 120, 340')).toEqual({ x: 120, y: 340 });
+    expect(parseHyprlandCursorPos('42, 88')).toEqual({ x: 42, y: 88 });
+    expect(parseHyprlandCursorPos('invalid')).toBeNull();
+    expect(parseHyprlandCursorPos('')).toBeNull();
+  });
+
+  it('emits optional Hyprland keybinds snippet for move and hop actions', () => {
+    const binds = buildHyprlandKeybindsSnippet();
+    expect(binds).toContain('poko --move');
+    expect(binds).toContain('poko --hop');
   });
 });
 

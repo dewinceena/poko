@@ -7,6 +7,8 @@ files:
   - dist-electron/**/*
   - build/icon.png
   - package.json
+asarUnpack:
+  - dist-electron/native/*
 linux:
   icon: build/icon.png
   artifactName: Poko-${version}-linux-${arch}.${ext}

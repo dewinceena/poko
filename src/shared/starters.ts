@@ -82,7 +82,7 @@ export const SAMPLE_PET_PHOTO_SVG = encodeSvgDataUrl(`
 export const DEFAULT_SETTINGS: AppSettings = {
   falApiKey: '',
   theme: 'light',
-  overlayEnabled: true,
+  overlayEnabled: false,
   overlayInteractive: false,
   defaultVideoModel: 'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video',
   default3dModel: 'fal-ai/trellis-2',
@@ -91,6 +91,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   launchOnLogin: false,
   lowPowerMode: true,
   startInBackground: false,
+  dodgeCursorMode: 'off',
+  globalShortcuts: true,
+  settingsVersion: 2,
 };
 
 export function createStarterCompanions(): CompanionAsset[] {
