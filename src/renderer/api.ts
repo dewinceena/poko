@@ -126,6 +126,7 @@ function createBrowserFallbackApi(): PokoAPI {
         },
       });
     },
+    openStudio: async () => {},
     quitApp: async () => {},
     getPlatformInfo: async () => ({
       platform: 'linux',
@@ -180,6 +181,7 @@ function createBrowserFallbackApi(): PokoAPI {
       }
       return out;
     },
+    cleanupUnusedAssets: async () => {},
     runFalCutout: async () => {
       throw new Error('Launch Poko desktop app (Electron) to run fal.ai pipelines.');
     },
@@ -189,6 +191,7 @@ function createBrowserFallbackApi(): PokoAPI {
     runFal3d: async () => {
       throw new Error('Launch Poko desktop app (Electron) to run fal.ai pipelines.');
     },
+    cancelFalJob: async () => {},
     testFalKey: async () => ({
       ok: false,
       message: 'API verification runs inside the Poko desktop app.',
@@ -197,6 +200,7 @@ function createBrowserFallbackApi(): PokoAPI {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    onPlatformInfoUpdated: () => () => {},
     onFalProgress: (_cb: (p: FalJobProgress) => void) => () => {},
     onSummon: (cb) => {
       summonListeners.add(cb);
@@ -205,6 +209,11 @@ function createBrowserFallbackApi(): PokoAPI {
     onCursorPoint: () => () => {},
     onNudgeFrame: () => () => {},
     setOverlayHitRects: () => {},
+    setOverlayPaintRects: () => {},
+    setOverlayAtlasLayout: () => {},
+    onOverlayScreenSize: () => () => {},
+    onAtlasPointer: () => () => {},
+    setOverlayActive: () => {},
   };
 }
 

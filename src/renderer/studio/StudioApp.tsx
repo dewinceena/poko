@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Compass,
   Grid2x2,
+  Loader2,
   Minimize2,
   Move,
   Plus,
@@ -11,6 +12,10 @@ import {
 import type {
   AppSettings,
   CompanionAsset,
+  Fal3dRequest,
+  FalCutoutRequest,
+  FalJobState,
+  FalVideoRequest,
   PlatformInfo,
   PokoState,
   StageInstance,
@@ -24,32 +29,122 @@ import { SettingsDrawer } from './SettingsDrawer';
 
 export type StudioTab = 'stage' | 'create' | 'cast';
 
+export type FalJobStartPayload =
+  | { mode: 'puppet'; name: string; req: FalCutoutRequest }
+  | { mode: 'video'; name: string; req: FalVideoRequest }
+  | { mode: '3d'; name: string; req: Fal3dRequest };
+
 export function StudioApp() {
   const [state, setState] = useState<PokoState | null>(null);
   const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null);
   const [tab, setTab] = useState<StudioTab>('stage');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
+  const [jobState, setJobState] = useState<FalJobState | null>(null);
   const [createSeed, setCreateSeed] = useState<{
     mode: 'puppet' | 'video' | '3d' | 'import';
     imageUrl?: string;
     name?: string;
   } | null>(null);
 
+  const refreshPlatformInfo = useCallback(() => {
+    void pokoApi.getPlatformInfo().then(setPlatformInfo);
+  }, []);
+
   useEffect(() => {
     void pokoApi.getState().then((s) => {
       setState(s);
       if (s.instances[0]) setSelectedInstanceId(s.instances[0].id);
     });
-    void pokoApi.getPlatformInfo().then(setPlatformInfo);
-    const unsub = pokoApi.onStateUpdated((next) => setState(next));
-    return unsub;
-  }, []);
+    refreshPlatformInfo();
+    const unsubState = pokoApi.onStateUpdated((next) => setState(next));
+    const unsubInfo = pokoApi.onPlatformInfoUpdated((info) => setPlatformInfo(info));
+    const unsubProgress = pokoApi.onFalProgress((p) => {
+      setJobState((prev) =>
+        prev && prev.jobId === p.jobId ? { ...prev, progress: p } : prev
+      );
+    });
+    return () => {
+      unsubState();
+      unsubInfo();
+      unsubProgress();
+    };
+  }, [refreshPlatformInfo]);
 
   useEffect(() => {
     if (!state) return;
     document.documentElement.setAttribute('data-theme', state.settings.theme);
   }, [state?.settings.theme]);
+
+  const handleStartFalJob = useCallback(async (payload: FalJobStartPayload) => {
+    const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setJobState({
+      jobId,
+      mode: payload.mode,
+      name: payload.name,
+      running: true,
+      progress: {
+        jobId,
+        stage: 'uploading',
+        status: 'Starting job...',
+        percent: 4,
+        logs: [],
+      },
+      previewAsset: null,
+      notes: [],
+      errorMsg: null,
+    });
+
+    try {
+      const res =
+        payload.mode === 'puppet'
+          ? await pokoApi.runFalCutout(payload.req, jobId)
+          : payload.mode === 'video'
+            ? await pokoApi.runFalVideo(payload.req, jobId)
+            : await pokoApi.runFal3d(payload.req, jobId);
+
+      setJobState((prev) =>
+        prev && prev.jobId === jobId
+          ? {
+              ...prev,
+              running: false,
+              previewAsset: res.companion,
+              notes: res.notes,
+              errorMsg: null,
+            }
+          : prev
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setJobState((prev) =>
+        prev && prev.jobId === jobId
+          ? {
+              ...prev,
+              running: false,
+              errorMsg: msg,
+            }
+          : prev
+      );
+    }
+  }, []);
+
+  const handleCancelFalJob = useCallback(async () => {
+    if (!jobState || !jobState.running) return;
+    await pokoApi.cancelFalJob(jobState.jobId);
+    setJobState((prev) =>
+      prev && prev.jobId === jobState.jobId
+        ? {
+            ...prev,
+            running: false,
+            errorMsg: 'Generation cancelled.',
+          }
+        : prev
+    );
+  }, [jobState]);
+
+  const handleClearJobState = useCallback(() => {
+    setJobState((prev) => (prev?.running ? prev : null));
+  }, []);
 
   if (!state) {
     return (
@@ -62,6 +157,7 @@ export function StudioApp() {
   const handleSaveSettings = async (partial: Partial<AppSettings>) => {
     const next = await pokoApi.updateSettings(partial);
     setState(next);
+    refreshPlatformInfo();
   };
 
   const handleUpsertInstance = async (instance: StageInstance) => {
@@ -80,16 +176,19 @@ export function StudioApp() {
   const handleToggleOverlay = async () => {
     const next = await pokoApi.setOverlayEnabled(!state.settings.overlayEnabled);
     setState(next);
+    refreshPlatformInfo();
   };
 
   const handleToggleDragOnScreen = async () => {
     const next = await pokoApi.setOverlayInteractive(!state.settings.overlayInteractive);
     setState(next);
+    refreshPlatformInfo();
   };
 
   const handleCompanionCreated = async (companion: CompanionAsset, autoStage = true) => {
     const next = await pokoApi.addCompanion(companion, autoStage);
     setState(next);
+    setJobState((prev) => (prev?.previewAsset?.id === companion.id ? null : prev));
     if (autoStage) {
       const added = next.instances.find((i) => i.companionId === companion.id);
       if (added) setSelectedInstanceId(added.id);
@@ -158,6 +257,27 @@ export function StudioApp() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2.5">
+          {jobState?.running && tab !== 'create' && (
+            <button
+              onClick={() => setTab('create')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[11px] text-[11.5px] font-semibold bg-[var(--accent-marigold-soft)] text-[var(--accent-marigold)] border border-[var(--accent-marigold)]/40 cursor-pointer"
+              title="Click to view active creation job"
+            >
+              <Loader2 className="w-3 h-3 animate-spin" />
+              {jobState.progress?.percent ?? 0}%
+            </button>
+          )}
+
+          {!jobState?.running && jobState?.previewAsset && tab !== 'create' && (
+            <button
+              onClick={() => setTab('create')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[11px] text-[11.5px] font-semibold bg-[var(--accent-sage-soft)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/40 cursor-pointer"
+              title="Your generated companion is ready to save"
+            >
+              Ready: {jobState.previewAsset.name}
+            </button>
+          )}
+
           <button
             onClick={handleToggleDragOnScreen}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] text-[12.5px] font-semibold border cursor-pointer transition ${
@@ -193,7 +313,10 @@ export function StudioApp() {
           </button>
 
           <button
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => {
+              refreshPlatformInfo();
+              setSettingsOpen(true);
+            }}
             className="relative p-2 rounded-[11px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-sunken)] text-[var(--ink-secondary)] cursor-pointer transition"
             title="Settings & fal.ai key"
             aria-label="Open settings"
@@ -232,8 +355,15 @@ export function StudioApp() {
             settings={state.settings}
             hasFalKey={hasFalKey}
             seed={createSeed}
+            jobState={jobState}
+            onStartFalJob={handleStartFalJob}
+            onCancelFalJob={handleCancelFalJob}
+            onClearJobState={handleClearJobState}
             onConsumeSeed={() => setCreateSeed(null)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              refreshPlatformInfo();
+              setSettingsOpen(true);
+            }}
             onCompanionCreated={handleCompanionCreated}
           />
         )}

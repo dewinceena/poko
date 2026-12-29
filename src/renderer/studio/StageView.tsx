@@ -98,10 +98,14 @@ export function StageView({
   const [dragDraft, setDragDraft] = useState<{ id: string; x: number; y: number } | null>(null);
   const [sliderDraft, setSliderDraft] = useState<{ id: string; patch: Partial<StageInstance> } | null>(null);
   const [clipMap, setClipMap] = useState<Record<string, string[]>>({});
+  const [activeMonitorId, setActiveMonitorId] = useState<string>('primary');
+  const [matteDraft, setMatteDraft] = useState<{ companionId: string; similarity: number } | null>(null);
   const blueprintRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef({ x: 0.5, y: 0.5 });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveRef = useRef<StageInstance | null>(null);
+  const matteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingMatteRef = useRef<{ companion: CompanionAsset; similarity: number } | null>(null);
 
   useEffect(() => {
     const hasScheduled = state.instances.some((i) => i.enabled && i.presence !== 'always');
@@ -122,8 +126,39 @@ export function StageView({
         void onUpsertInstance(pendingSaveRef.current);
         pendingSaveRef.current = null;
       }
+      if (matteTimerRef.current) {
+        clearTimeout(matteTimerRef.current);
+        matteTimerRef.current = null;
+      }
+      if (pendingMatteRef.current) {
+        const { companion, similarity } = pendingMatteRef.current;
+        pendingMatteRef.current = null;
+        void onUpdateCompanion({
+          ...companion,
+          videoMatte: { ...companion.videoMatte, similarity },
+        });
+      }
     };
-  }, [onUpsertInstance]);
+  }, [onUpsertInstance, onUpdateCompanion]);
+
+  const updateMatteSimilarityDebounced = (companion: CompanionAsset, similarity: number) => {
+    setMatteDraft({ companionId: companion.id, similarity });
+    pendingMatteRef.current = { companion, similarity };
+    if (matteTimerRef.current) clearTimeout(matteTimerRef.current);
+    matteTimerRef.current = setTimeout(() => {
+      matteTimerRef.current = null;
+      const pending = pendingMatteRef.current;
+      pendingMatteRef.current = null;
+      if (pending) {
+        void onUpdateCompanion({
+          ...pending.companion,
+          videoMatte: { ...pending.companion.videoMatte, similarity: pending.similarity },
+        }).finally(() => {
+          setMatteDraft((prev) => (prev && prev.companionId === pending.companion.id ? null : prev));
+        });
+      }
+    }, 120);
+  };
 
   const rawSelectedInstance =
     state.instances.find((i) => i.id === selectedInstanceId) ?? state.instances[0] ?? null;
@@ -206,10 +241,24 @@ export function StageView({
     await onSummon(selectedInstance.id);
   };
 
-  const primaryMonitor = platformInfo?.monitors[0];
-  const aspectRatio = primaryMonitor
-    ? Math.max(1.25, Math.min(2.35, primaryMonitor.width / Math.max(1, primaryMonitor.height)))
+  const monitors = platformInfo?.monitors ?? [];
+  const validMonitorIds = new Set(monitors.map((m) => m.id));
+  const resolvedActiveMonitorId =
+    monitors.length > 0 && validMonitorIds.has(activeMonitorId) ? activeMonitorId : 'primary';
+  const activeMonitor =
+    monitors.find((m) => m.id === resolvedActiveMonitorId) ?? monitors[0];
+  const aspectRatio = activeMonitor
+    ? Math.max(1.25, Math.min(2.35, activeMonitor.width / Math.max(1, activeMonitor.height)))
     : 16 / 9;
+
+  const instancesOnActiveMonitor = state.instances.filter((inst) => {
+    const target = inst.monitorId || 'primary';
+    if (target === resolvedActiveMonitorId) return true;
+    if (resolvedActiveMonitorId === 'primary' && monitors.length > 0 && !validMonitorIds.has(target)) {
+      return true;
+    }
+    return false;
+  });
 
   return (
     <div className="h-full w-full flex overflow-hidden">
@@ -223,7 +272,22 @@ export function StageView({
             </p>
           </div>
 
-          <div className="relative">
+          <div className="flex items-center gap-2 shrink-0">
+            {monitors.length > 1 && (
+              <select
+                className="poko-input py-1.5 text-[12px] w-auto"
+                value={resolvedActiveMonitorId}
+                onChange={(e) => setActiveMonitorId(e.target.value)}
+                aria-label="Select monitor blueprint"
+              >
+                {monitors.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label} ({m.width}×{m.height})
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="relative">
             <button
               className="poko-btn-secondary text-[12.5px] whitespace-nowrap shrink-0"
               onClick={() => setShowAddMenu((v) => !v)}
@@ -240,6 +304,7 @@ export function StageView({
                     onClick={async () => {
                       const offset = (state.instances.length % 4) * 14;
                       const inst = createDefaultStageInstance(c.id, {
+                        monitorId: resolvedActiveMonitorId,
                         x: Math.max(14, Math.min(86, 80 - offset)),
                         y: 80,
                       });
@@ -269,6 +334,7 @@ export function StageView({
               </div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Proportional Monitor Blueprint Canvas */}
@@ -289,7 +355,7 @@ export function StageView({
                 <span className="w-2 h-2 rounded-full bg-[var(--border-strong)]" />
               </div>
               <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-                {primaryMonitor ? `${primaryMonitor.width} × ${primaryMonitor.height}` : '1920 × 1080'} · {primaryMonitor?.label || 'Primary Monitor'}
+                {activeMonitor ? `${activeMonitor.width} × ${activeMonitor.height}` : '1920 × 1080'} · {activeMonitor?.label || 'Primary Monitor'}
               </span>
             </div>
 
@@ -317,7 +383,7 @@ export function StageView({
             )}
 
             {/* Placed companions */}
-            {state.instances.map((rawInst) => {
+            {instancesOnActiveMonitor.map((rawInst) => {
               const inst =
                 dragDraft && dragDraft.id === rawInst.id
                   ? { ...rawInst, x: dragDraft.x, y: dragDraft.y }
@@ -366,7 +432,7 @@ export function StageView({
                     sizePx={sizePx}
                     pointerRef={pointerRef}
                     lowPowerMode={true}
-                    maxFps={20}
+                    maxFps={12}
                     onClipsLoaded={(clips) =>
                       setClipMap((prev) => ({ ...prev, [comp.id]: clips }))
                     }
@@ -503,6 +569,29 @@ export function StageView({
             <div className="flex-1 overflow-y-auto poko-scroll px-5 py-4 space-y-5">
               {inspectorTab === 'where' && (
                 <>
+                  {monitors.length > 1 && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                        Target Monitor
+                      </label>
+                      <select
+                        className="poko-input"
+                        value={validMonitorIds.has(selectedInstance.monitorId) ? selectedInstance.monitorId : 'primary'}
+                        onChange={(e) => {
+                          const nextMon = e.target.value;
+                          updateSelected({ monitorId: nextMon });
+                          setActiveMonitorId(nextMon);
+                        }}
+                      >
+                        {monitors.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label} ({m.width}×{m.height})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                       Snap Position
@@ -724,7 +813,11 @@ export function StageView({
                           <div className="flex justify-between text-[11px]">
                             <span className="text-[var(--ink-secondary)]">Key Tolerance</span>
                             <span className="font-mono-num text-[var(--ink-muted)]">
-                              {Math.round((selectedCompanion.videoMatte.similarity ?? 0.24) * 100)}%
+                              {Math.round(
+                                (matteDraft?.companionId === selectedCompanion.id
+                                  ? matteDraft.similarity
+                                  : (selectedCompanion.videoMatte.similarity ?? 0.24)) * 100
+                              )}%
                             </span>
                           </div>
                           <input
@@ -732,15 +825,13 @@ export function StageView({
                             min={0.05}
                             max={0.55}
                             step={0.01}
-                            value={selectedCompanion.videoMatte.similarity ?? 0.24}
+                            value={
+                              matteDraft?.companionId === selectedCompanion.id
+                                ? matteDraft.similarity
+                                : (selectedCompanion.videoMatte.similarity ?? 0.24)
+                            }
                             onChange={(e) =>
-                              void onUpdateCompanion({
-                                ...selectedCompanion,
-                                videoMatte: {
-                                  ...selectedCompanion.videoMatte,
-                                  similarity: Number(e.target.value),
-                                },
-                              })
+                              updateMatteSimilarityDebounced(selectedCompanion, Number(e.target.value))
                             }
                             className="poko-slider"
                           />

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import {
   BrowserWindow,
   Menu,
@@ -10,6 +11,7 @@ import {
   globalShortcut,
   ipcMain,
   protocol,
+  safeStorage,
   screen,
 } from 'electron';
 import type {
@@ -20,6 +22,7 @@ import type {
   FalCutoutRequest,
   FalJobProgress,
   FalVideoRequest,
+  OverlayAtlasLayout,
   PokoState,
   ScreenCorner,
   StageInstance,
@@ -27,10 +30,11 @@ import type {
 } from '../src/shared/types';
 import { computeCornerInstances, computeHopInstances } from '../src/shared/placement';
 import { LibraryService, POKO_ASSET_SCHEME } from './services/library';
-import { PokoStore } from './services/store';
+import { PokoStore, type SecretCodec } from './services/store';
 import { FalService } from './services/fal';
 import {
   OverlayController,
+  cleanupStaleLayerShmFiles,
   getGlobalCursorPoint,
   getPlatformInfo,
   resolveLinuxAutostartExec,
@@ -80,12 +84,45 @@ let isQuitting = false;
 let lastTrayKey = '';
 let cursorTimer: NodeJS.Timeout | null = null;
 let cursorPollInFlight = false;
-let lastCursorPayload: { x: number; y: number; inside: boolean } | null = null;
+const lastCursorByWin = new Map<number, { x: number; y: number; inside: boolean }>();
 let lastCursorNorm: { x: number; y: number } | null = null;
 let shortcutsRegistered = { toggleMove: false, hopPets: false };
 
 const SHORTCUT_TOGGLE_MOVE = 'CommandOrControl+Alt+M';
 const SHORTCUT_HOP_PETS = 'CommandOrControl+Alt+H';
+
+function createSafeStorageCodec(): SecretCodec {
+  return {
+    encrypt: (plain: string) => {
+      try {
+        if (!plain) return null;
+        if (!safeStorage.isEncryptionAvailable()) return null;
+        return safeStorage.encryptString(plain).toString('base64');
+      } catch {
+        return null;
+      }
+    },
+    decrypt: (cipher: string) => {
+      try {
+        if (!cipher) return null;
+        if (!safeStorage.isEncryptionAvailable()) return null;
+        return safeStorage.decryptString(Buffer.from(cipher, 'base64'));
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+function broadcastPlatformInfo(): void {
+  const info = getPlatformInfo({
+    shortcutsRegistered,
+    layerShellActive: overlay?.isLayerShellActive(),
+  });
+  if (studioWin && !studioWin.isDestroyed()) {
+    studioWin.webContents.send('poko:platform-info-updated', info);
+  }
+}
 
 function syncCursorPolling(state: PokoState): void {
   const needsCursor =
@@ -100,7 +137,7 @@ function syncCursorPolling(state: PokoState): void {
       cursorTimer = null;
     }
     cursorPollInFlight = false;
-    lastCursorPayload = null;
+    lastCursorByWin.clear();
     return;
   }
 
@@ -108,34 +145,48 @@ function syncCursorPolling(state: PokoState): void {
 
   cursorTimer = setInterval(() => {
     if (cursorPollInFlight) return;
-    const windows = overlay?.getWindows() ?? [];
-    if (windows.length === 0) return;
+    const entries = overlay?.getWindowEntries() ?? [];
+    if (entries.length === 0) return;
     cursorPollInFlight = true;
 
     void getGlobalCursorPoint()
       .then((pt) => {
         if (!pt) return;
-        const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
-        const inside = pt.x >= x && pt.x <= x + width && pt.y >= y && pt.y <= y + height;
-        const nx = Math.max(0, Math.min(1, (pt.x - x) / Math.max(1, width)));
-        const ny = Math.max(0, Math.min(1, (pt.y - y) / Math.max(1, height)));
-        const rx = Math.round(nx * 1000) / 1000;
-        const ry = Math.round(ny * 1000) / 1000;
-        lastCursorNorm = inside ? { x: rx, y: ry } : null;
+        const primaryBounds = screen.getPrimaryDisplay().bounds;
+        const primaryInside =
+          pt.x >= primaryBounds.x &&
+          pt.x <= primaryBounds.x + primaryBounds.width &&
+          pt.y >= primaryBounds.y &&
+          pt.y <= primaryBounds.y + primaryBounds.height;
+        lastCursorNorm = primaryInside
+          ? {
+              x: Math.round(Math.max(0, Math.min(1, (pt.x - primaryBounds.x) / Math.max(1, primaryBounds.width))) * 1000) / 1000,
+              y: Math.round(Math.max(0, Math.min(1, (pt.y - primaryBounds.y) / Math.max(1, primaryBounds.height))) * 1000) / 1000,
+            }
+          : null;
 
-        if (
-          lastCursorPayload &&
-          lastCursorPayload.x === rx &&
-          lastCursorPayload.y === ry &&
-          lastCursorPayload.inside === inside
-        ) {
-          return;
-        }
-        lastCursorPayload = { x: rx, y: ry, inside };
-        for (const win of overlay?.getWindows() ?? []) {
-          if (!win.isDestroyed()) {
-            win.webContents.send('poko:cursor-point', lastCursorPayload);
+        const aliveIds = new Set<number>();
+        for (const { win, display } of entries) {
+          if (win.isDestroyed()) continue;
+          const wid = win.id;
+          aliveIds.add(wid);
+          const { x, y, width, height } = display.bounds;
+          const inside = pt.x >= x && pt.x <= x + width && pt.y >= y && pt.y <= y + height;
+          const nx = Math.max(0, Math.min(1, (pt.x - x) / Math.max(1, width)));
+          const ny = Math.max(0, Math.min(1, (pt.y - y) / Math.max(1, height)));
+          const rx = Math.round(nx * 1000) / 1000;
+          const ry = Math.round(ny * 1000) / 1000;
+
+          const prev = lastCursorByWin.get(wid);
+          if (prev && prev.x === rx && prev.y === ry && prev.inside === inside) {
+            continue;
           }
+          const payload = { x: rx, y: ry, inside };
+          lastCursorByWin.set(wid, payload);
+          win.webContents.send('poko:cursor-point', payload);
+        }
+        for (const id of Array.from(lastCursorByWin.keys())) {
+          if (!aliveIds.has(id)) lastCursorByWin.delete(id);
         }
       })
       .finally(() => {
@@ -151,9 +202,10 @@ function toggleOverlayInteractive(): PokoState {
     overlayInteractive: nextInteractive,
     ...(nextInteractive ? { overlayEnabled: true } : {}),
   });
-  if (nextInteractive) overlay.setEnabled(true);
+  if (nextInteractive) overlay.setEnabled(true, next);
   overlay.setInteractive(nextInteractive);
   broadcastState(next);
+  broadcastPlatformInfo();
   return next;
 }
 
@@ -164,9 +216,10 @@ function toggleOverlayEnabled(): PokoState {
     overlayEnabled: nextEnabled,
     ...(nextEnabled ? {} : { overlayInteractive: false }),
   });
-  overlay.setEnabled(nextEnabled);
+  overlay.setEnabled(nextEnabled, next);
   if (!nextEnabled) overlay.setInteractive(false);
   broadcastState(next);
+  broadcastPlatformInfo();
   return next;
 }
 
@@ -261,6 +314,7 @@ function broadcastState(state: PokoState): void {
       w.webContents.send('poko:state-updated', state);
     }
   }
+  overlay?.syncDisplays(state);
   updateTrayMenu(state);
   syncCursorPolling(state);
 }
@@ -284,13 +338,19 @@ function broadcastSummon(instanceId: string, durationSeconds = 8): void {
 }
 
 function registerAssetProtocol(): void {
-  protocol.handle(POKO_ASSET_SCHEME, (request) => {
+  protocol.handle(POKO_ASSET_SCHEME, async (request) => {
     const filePath = library.resolveAssetPath(request.url);
-    if (!filePath || !fs.existsSync(filePath)) {
+    if (!filePath) {
       return new Response('Asset not found', { status: 404 });
     }
 
-    const stat = fs.statSync(filePath);
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.stat(filePath);
+    } catch {
+      return new Response('Asset not found', { status: 404 });
+    }
+
     const total = stat.size;
     const mimeType = library.getMimeType(filePath);
     const rangeHeader = request.headers.get('range');
@@ -298,15 +358,18 @@ function registerAssetProtocol(): void {
     if (rangeHeader) {
       const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
       if (match) {
-        const start = Math.min(total - 1, Math.max(0, Number(match[1])));
+        const start = Number(match[1]);
         const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+        if (total === 0 || Number.isNaN(start) || start >= total || end < start) {
+          return new Response('Range Not Satisfiable', {
+            status: 416,
+            headers: { 'Content-Range': `bytes */${total}` },
+          });
+        }
         const chunkSize = end - start + 1;
-        const fd = fs.openSync(filePath, 'r');
-        const buffer = Buffer.alloc(chunkSize);
-        fs.readSync(fd, buffer, 0, chunkSize, start);
-        fs.closeSync(fd);
-
-        return new Response(new Uint8Array(buffer), {
+        const stream = fs.createReadStream(filePath, { start, end });
+        const webStream = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
+        return new Response(webStream, {
           status: 206,
           headers: {
             'Content-Type': mimeType,
@@ -319,8 +382,9 @@ function registerAssetProtocol(): void {
       }
     }
 
-    const data = fs.readFileSync(filePath);
-    return new Response(new Uint8Array(data), {
+    const stream = fs.createReadStream(filePath);
+    const webStream = Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
+    return new Response(webStream, {
       status: 200,
       headers: {
         'Content-Type': mimeType,
@@ -360,9 +424,10 @@ function updateTrayMenu(state: PokoState, force = false): void {
           overlayEnabled: item.checked,
           ...(item.checked ? {} : { overlayInteractive: false }),
         });
-        overlay.setEnabled(item.checked);
+        overlay.setEnabled(item.checked, next);
         if (!item.checked) overlay.setInteractive(false);
         broadcastState(next);
+        broadcastPlatformInfo();
       },
     },
     {
@@ -376,9 +441,10 @@ function updateTrayMenu(state: PokoState, force = false): void {
           overlayInteractive: item.checked,
           ...(item.checked ? { overlayEnabled: true } : {}),
         });
-        if (item.checked) overlay.setEnabled(true);
+        if (item.checked) overlay.setEnabled(true, next);
         overlay.setInteractive(item.checked);
         broadcastState(next);
+        broadcastPlatformInfo();
       },
     },
     {
@@ -418,6 +484,7 @@ function updateTrayMenu(state: PokoState, force = false): void {
       checked: state.settings.lowPowerMode,
       click: (item) => {
         const next = store.updateSettings({ lowPowerMode: item.checked });
+        overlay.setLowPowerMode(item.checked);
         broadcastState(next);
       },
     },
@@ -448,13 +515,18 @@ function createStudioWindow(): BrowserWindow {
       preload: path.resolve(preloadPath),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       backgroundThrottling: true,
     },
   });
 
-  // Let close actually destroy Studio to free 100% of its renderer RAM and WebGL contexts
-  // while the lightweight overlay + tray stay alive in the background.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (isDev && url.startsWith(devBaseUrl)) return;
+    if (url.startsWith('file://')) return;
+    event.preventDefault();
+  });
+
   win.on('closed', () => {
     studioWin = null;
     if (!isQuitting && !overlay?.getWindow()) {
@@ -490,18 +562,31 @@ function registerIpc(): void {
     overlay?.setHitRects(e.sender, rects);
   });
 
+  ipcMain.on('poko:overlay-paint-rects', (e, rects: string) => {
+    overlay?.setPaintRects(e.sender, rects);
+  });
+
+  ipcMain.on('poko:overlay-atlas-layout', (e, layout: OverlayAtlasLayout) => {
+    overlay?.setAtlasLayout(e.sender, layout);
+  });
+
+  ipcMain.on('poko:overlay-active', (e, active: boolean) => {
+    overlay?.setWindowActive(e.sender, Boolean(active));
+  });
+
   ipcMain.handle('poko:save-state', (_e, partial: Partial<PokoState>) => {
     const next = store.saveState(partial);
-    overlay.setEnabled(next.settings.overlayEnabled);
+    overlay.setEnabled(next.settings.overlayEnabled, next);
     overlay.setInteractive(next.settings.overlayInteractive);
     broadcastState(next);
+    broadcastPlatformInfo();
     return next;
   });
 
   ipcMain.handle('poko:update-settings', (_e, partial: Partial<AppSettings>) => {
     const next = store.updateSettings(partial);
     if (partial.overlayEnabled !== undefined) {
-      overlay.setEnabled(next.settings.overlayEnabled);
+      overlay.setEnabled(next.settings.overlayEnabled, next);
     }
     if (partial.overlayInteractive !== undefined) {
       overlay.setInteractive(next.settings.overlayInteractive);
@@ -527,6 +612,9 @@ function registerIpc(): void {
       }
     }
     broadcastState(next);
+    if (partial.overlayEnabled !== undefined || partial.globalShortcuts !== undefined) {
+      broadcastPlatformInfo();
+    }
     return next;
   });
 
@@ -568,10 +656,12 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('poko:summon-instance', (_e, instanceId: string, durationSeconds = 8) => {
-    if (!store.getState().settings.overlayEnabled) {
+    const cur = store.getState();
+    if (!cur.settings.overlayEnabled) {
       const next = store.updateSettings({ overlayEnabled: true });
-      overlay.setEnabled(true);
+      overlay.setEnabled(true, next);
       broadcastState(next);
+      broadcastPlatformInfo();
     }
     broadcastSummon(instanceId, durationSeconds);
   });
@@ -581,9 +671,10 @@ function registerIpc(): void {
       overlayEnabled: enabled,
       ...(enabled ? {} : { overlayInteractive: false }),
     });
-    overlay.setEnabled(enabled);
+    overlay.setEnabled(enabled, next);
     if (!enabled) overlay.setInteractive(false);
     broadcastState(next);
+    broadcastPlatformInfo();
     return next;
   });
 
@@ -592,9 +683,10 @@ function registerIpc(): void {
       overlayInteractive: interactive,
       ...(interactive ? { overlayEnabled: true } : {}),
     });
-    if (interactive) overlay.setEnabled(true);
+    if (interactive) overlay.setEnabled(true, next);
     overlay.setInteractive(interactive);
     broadcastState(next);
+    broadcastPlatformInfo();
     return next;
   });
 
@@ -609,13 +701,17 @@ function registerIpc(): void {
       overlayEnabled: true,
       overlayInteractive: false,
     });
-    overlay.setEnabled(true);
+    overlay.setEnabled(true, next);
     overlay.setInteractive(false);
     broadcastState(next);
 
     if (studioWin && !studioWin.isDestroyed()) {
       studioWin.close();
     }
+  });
+
+  ipcMain.handle('poko:open-studio', () => {
+    showStudioWindow();
   });
 
   ipcMain.handle('poko:quit-app', () => {
@@ -668,6 +764,17 @@ function registerIpc(): void {
     }
   );
 
+  ipcMain.handle('poko:cleanup-unused-assets', (_e, assetUrls: string[]) => {
+    if (!Array.isArray(assetUrls) || assetUrls.length === 0) return;
+    const stillUsed = new Set<string>();
+    for (const c of store.getState().companions) {
+      if (c.assetUrl) stillUsed.add(c.assetUrl);
+      if (c.sourceImageUrl) stillUsed.add(c.sourceImageUrl);
+      if (c.thumbnailUrl) stillUsed.add(c.thumbnailUrl);
+    }
+    library.removeIfUnused(assetUrls, stillUsed);
+  });
+
   ipcMain.handle('poko:test-fal-key', (_e, apiKey?: string) => falService.testKey(apiKey));
 
   ipcMain.handle('poko:run-fal-cutout', (_e, req: FalCutoutRequest, jobId: string) =>
@@ -681,6 +788,10 @@ function registerIpc(): void {
   ipcMain.handle('poko:run-fal-3d', (_e, req: Fal3dRequest, jobId: string) =>
     falService.run3dGenerationPipeline(req, jobId, broadcastFalProgress)
   );
+
+  ipcMain.handle('poko:cancel-fal-job', (_e, jobId: string) => {
+    falService.cancelJob(jobId);
+  });
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -708,7 +819,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     const userData = app.getPath('userData');
-    store = new PokoStore(userData);
+    store = new PokoStore(userData, createSafeStorageCodec());
     library = new LibraryService(userData);
     falService = new FalService(library, () => store.getEffectiveFalKey());
 
@@ -719,6 +830,7 @@ if (!gotLock) {
       () => (isDev ? `${devBaseUrl}/overlay.html` : path.join(rendererDist, 'overlay.html')),
       isDev
     );
+    cleanupStaleLayerShmFiles();
 
     registerIpc();
 
@@ -736,13 +848,15 @@ if (!gotLock) {
 
     const openStudio = (!startHiddenArg && !state.settings.startInBackground) || !tray;
     let initialState = state;
+    overlay.setLowPowerMode(initialState.settings.lowPowerMode);
     if (openStudio) {
-      if (state.settings.overlayEnabled || state.settings.overlayInteractive) {
-        initialState = store.updateSettings({
-          overlayEnabled: false,
-          overlayInteractive: false,
-        });
-        updateTrayMenu(initialState, true);
+      // Preserve user's live overlay preference when opening Studio; only reset drag mode.
+      if (state.settings.overlayInteractive) {
+        initialState = store.updateSettings({ overlayInteractive: false });
+      }
+      if (initialState.settings.overlayEnabled) {
+        overlay.setEnabled(true, initialState);
+        overlay.setInteractive(false);
       }
       createStudioWindow();
     } else {
@@ -751,19 +865,21 @@ if (!gotLock) {
           overlayEnabled: true,
           overlayInteractive: false,
         });
-        updateTrayMenu(initialState, true);
       }
-      overlay.setEnabled(true);
+      overlay.setEnabled(true, initialState);
       overlay.setInteractive(false);
     }
     syncGlobalShortcuts(initialState.settings.globalShortcuts);
-    overlay.setLowPowerMode(initialState.settings.lowPowerMode);
     updateTrayMenu(initialState, true);
     syncCursorPolling(initialState);
 
-    screen.on('display-metrics-changed', () => {
-      overlay.syncBoundsToPrimary();
-    });
+    const onDisplayChange = () => {
+      overlay.syncDisplays(store.getState());
+      broadcastPlatformInfo();
+    };
+    screen.on('display-metrics-changed', onDisplayChange);
+    screen.on('display-added', onDisplayChange);
+    screen.on('display-removed', onDisplayChange);
 
     app.on('before-quit', () => {
       isQuitting = true;
@@ -788,7 +904,6 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', () => {
-    // Keep Poko alive quietly in the tray when Studio is closed.
     if (isQuitting) {
       app.quit();
       return;

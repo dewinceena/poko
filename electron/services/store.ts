@@ -61,13 +61,48 @@ export function normalizeState(raw: unknown): PokoState {
   return { companions, instances, settings };
 }
 
+export interface SecretCodec {
+  encrypt(plain: string): string | null;
+  decrypt(cipher: string): string | null;
+}
+
+const ENC_PREFIX = 'enc:';
+
 export class PokoStore {
   private state: PokoState;
   private filePath: string;
+  private secretCodec?: SecretCodec;
 
-  constructor(userDataDir: string) {
+  constructor(userDataDir: string, secretCodec?: SecretCodec) {
     this.filePath = path.join(userDataDir, 'poko-state.json');
+    this.secretCodec = secretCodec;
     this.state = this.load();
+  }
+
+  private decodeSecret(stored: string): { value: string; needsRewrite: boolean } {
+    if (!stored) return { value: '', needsRewrite: false };
+    if (stored.startsWith(ENC_PREFIX)) {
+      if (!this.secretCodec) return { value: '', needsRewrite: false };
+      try {
+        const decrypted = this.secretCodec.decrypt(stored.slice(ENC_PREFIX.length));
+        return { value: decrypted ?? '', needsRewrite: false };
+      } catch {
+        return { value: '', needsRewrite: false };
+      }
+    }
+    // Plaintext key on disk: encrypt on next write when codec is available.
+    return { value: stored, needsRewrite: Boolean(this.secretCodec) };
+  }
+
+  private encodeSecret(plain: string): string {
+    if (!plain || !this.secretCodec) return plain;
+    try {
+      const encrypted = this.secretCodec.encrypt(plain);
+      if (encrypted) return `${ENC_PREFIX}${encrypted}`;
+    } catch {
+      // Fall back to plaintext only if OS keyring encryption fails.
+    }
+    return plain;
   }
 
   private load(): PokoState {
@@ -79,7 +114,13 @@ export class PokoStore {
       }
       const text = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(text);
-      return normalizeState(parsed);
+      const normalized = normalizeState(parsed);
+      const decoded = this.decodeSecret(normalized.settings.falApiKey);
+      normalized.settings.falApiKey = decoded.value;
+      if (decoded.needsRewrite && decoded.value) {
+        this.writeAtomic(normalized);
+      }
+      return normalized;
     } catch {
       const initial = createInitialState();
       this.writeAtomic(initial);
@@ -90,8 +131,15 @@ export class PokoStore {
   private writeAtomic(state: PokoState): void {
     const dir = path.dirname(this.filePath);
     fs.mkdirSync(dir, { recursive: true });
+    const persisted: PokoState = {
+      ...state,
+      settings: {
+        ...state.settings,
+        falApiKey: this.encodeSecret(state.settings.falApiKey),
+      },
+    };
     const tmp = `${this.filePath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf-8');
+    fs.writeFileSync(tmp, JSON.stringify(persisted, null, 2), 'utf-8');
     fs.renameSync(tmp, this.filePath);
   }
 

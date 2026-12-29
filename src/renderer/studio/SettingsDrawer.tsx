@@ -298,6 +298,10 @@ export function SettingsDrawer({
                   </button>
                 ))}
               </div>
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug pt-0.5">
+                <strong className="font-semibold text-[var(--ink-secondary)]">Stay Put</strong> allows direct click-and-drag and right-click menus on pets.{' '}
+                <strong className="font-semibold text-[var(--ink-secondary)]">Fade Only / Step Aside</strong> keeps pets untouchable so your cursor passes right through.
+              </p>
             </div>
 
             <label className="flex items-center justify-between cursor-pointer pt-1">

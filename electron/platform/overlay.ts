@@ -2,8 +2,13 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { BrowserWindow, screen } from 'electron';
-import type { MonitorInfo, PlatformInfo } from '../../src/shared/types';
+import { BrowserWindow, screen, type Display } from 'electron';
+import type {
+  MonitorInfo,
+  OverlayAtlasLayout,
+  PlatformInfo,
+  PokoState,
+} from '../../src/shared/types';
 
 export interface ParsedHyprlandVersion {
   major: number;
@@ -12,6 +17,9 @@ export interface ParsedHyprlandVersion {
 }
 
 const OVERLAY_TITLE = 'Poko Overlay';
+const OVERLAY_DRAG_TITLE = 'Poko Overlay (Drag)';
+const MAX_OFFSCREEN_PIXELS = 3840 * 2160;
+const MAX_LAYER_RETRIES = 3;
 
 interface Rect {
   x: number;
@@ -36,7 +44,79 @@ function unionRect(a: Rect, b: Rect): Rect {
   const y1 = Math.max(a.y + a.height, b.y + b.height);
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
-const OVERLAY_DRAG_TITLE = 'Poko Overlay (Drag)';
+
+export function mergeOverlappingRects(rects: Rect[], gap = 8): Rect[] {
+  const list = rects.map((r) => ({ ...r }));
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        const overlaps =
+          a.x <= b.x + b.width + gap &&
+          b.x <= a.x + a.width + gap &&
+          a.y <= b.y + b.height + gap &&
+          b.y <= a.y + a.height + gap;
+        if (overlaps) {
+          list[i] = unionRect(a, b);
+          list.splice(j, 1);
+          merged = true;
+          break;
+        }
+      }
+      if (merged) break;
+    }
+  }
+  return list;
+}
+
+function parseRectsString(raw: string): Rect[] {
+  if (!raw || typeof raw !== 'string') return [];
+  const out: Rect[] = [];
+  const parts = raw.split(';');
+  for (const part of parts) {
+    if (!part) continue;
+    const nums = part.split(',');
+    if (nums.length !== 4) continue;
+    const x = Number(nums[0]);
+    const y = Number(nums[1]);
+    const width = Number(nums[2]);
+    const height = Number(nums[3]);
+    if (
+      Number.isFinite(x) &&
+      Number.isFinite(y) &&
+      Number.isFinite(width) &&
+      Number.isFinite(height) &&
+      width > 0 &&
+      height > 0
+    ) {
+      out.push({ x, y, width, height });
+    }
+    if (out.length >= 64) break;
+  }
+  return out;
+}
+
+export function computeOffscreenDpr(
+  bounds: { width: number; height: number },
+  scaleFactor: number,
+  lowPowerMode: boolean
+): number {
+  if (lowPowerMode) return 1;
+  const raw = Math.min(2, Math.max(1, Number(scaleFactor) || 1));
+  const pixels = Math.max(1, bounds.width) * Math.max(1, bounds.height);
+  const maxByArea = Math.sqrt(MAX_OFFSCREEN_PIXELS / pixels);
+  const capped = Math.max(1, Math.min(raw, maxByArea));
+  return Math.round(capped * 100) / 100;
+}
+
+export function extractConnectorName(label?: string): string | null {
+  if (!label) return null;
+  const m = /\b((?:eDP|DP|HDMI-A|HDMI|DVI-I|DVI-D|VGA|LVDS|Virtual)-\d+)\b/i.exec(label);
+  return m ? m[1] : null;
+}
 
 let cachedHyprlandVersion: { checked: boolean; raw?: string; parsed: ParsedHyprlandVersion | null } = {
   checked: false,
@@ -48,7 +128,6 @@ export function parseHyprlandVersion(raw: string): ParsedHyprlandVersion | null 
   if (!raw || typeof raw !== 'string') return null;
 
   const trimmed = raw.trim();
-  // Try JSON output from `hyprctl version -j`
   if (trimmed.startsWith('{')) {
     try {
       const obj = JSON.parse(trimmed) as { tag?: string; branch?: string; version?: string };
@@ -62,7 +141,6 @@ export function parseHyprlandVersion(raw: string): ParsedHyprlandVersion | null 
     }
   }
 
-  // Plain text output from `hyprctl version` (e.g. "Hyprland 0.57.2 built from...")
   const m = /Hyprland\s+v?(\d+)\.(\d+)(?:\.(\d+))?/i.exec(trimmed) || /(\d+)\.(\d+)\.(\d+)/.exec(trimmed);
   if (!m) return null;
   return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3] || 0) };
@@ -221,8 +299,6 @@ export async function getGlobalCursorPoint(): Promise<{ x: number; y: number } |
     return queryHyprlandCursorPos();
   }
   if (process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY)) {
-    // Non-Hyprland Wayland compositors don't expose global cursor coords to clients;
-    // Electron's getCursorScreenPoint() returns {0,0} there, which would falsely dodge top-left pets.
     return null;
   }
   try {
@@ -299,11 +375,6 @@ export function applyHyprlandRuntimeRules(): boolean {
   }
 }
 
-/**
- * Builds the Linux XDG autostart Exec= line.
- * Prefers $APPIMAGE when running from an AppImage so autostart persists across reboots
- * instead of pointing at a temporary /tmp/.mount_* directory.
- */
 export function resolveLinuxAutostartExec(
   execPath: string,
   appPath: string,
@@ -332,10 +403,15 @@ export function getMonitors(): MonitorInfo[] {
   }));
 }
 
+export function resolveTargetDisplay(monitorId: string): Display {
+  const primary = screen.getPrimaryDisplay();
+  if (!monitorId || monitorId === 'primary') return primary;
+  const found = screen.getAllDisplays().find((d) => String(d.id) === monitorId);
+  return found ?? primary;
+}
+
 export function resolveLayerOverlayBinaryPath(): string | null {
   if (process.platform !== 'linux') return null;
-  // Compiled file lives at dist-electron/electron/platform/overlay.js while the helper is
-  // built into dist-electron/native/, i.e. two levels up from this directory.
   const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
   const candidates = [
     path.join(unpackedDir, '../../native/poko-layer-overlay'),
@@ -386,30 +462,152 @@ export function getPlatformInfo(opts?: {
   };
 }
 
-export class OverlayController {
-  private win: BrowserWindow | null = null;
-  private offscreenWin: BrowserWindow | null = null;
-  private dragWin: BrowserWindow | null = null;
+function attachNavigationGuards(win: BrowserWindow, isDev: boolean): void {
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (isDev && url.startsWith('http://localhost:5173')) return;
+    if (url.startsWith('file://')) return;
+    event.preventDefault();
+  });
+}
+
+let shmGenCounter = 0;
+
+export function cleanupStaleLayerShmFiles(): number {
+  let removed = 0;
+  const baseDir = process.env.XDG_RUNTIME_DIR || '/tmp';
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(baseDir);
+  } catch {
+    return 0;
+  }
+
+  for (const name of entries) {
+    const match = /^poko-layer-(\d+)-\d+\.shm$/.exec(name);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
+
+    let alive = true;
+    try {
+      process.kill(pid, 0);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'ESRCH') {
+        alive = false;
+      }
+    }
+
+    if (!alive) {
+      try {
+        fs.unlinkSync(path.join(baseDir, name));
+        removed += 1;
+      } catch {
+        // ignore races or permission errors
+      }
+    }
+  }
+  return removed;
+}
+
+export function clipAtlasTileToScreen(
+  tile: { ax: number; ay: number; w: number; h: number; dx: number; dy: number },
+  atlasSize: { width: number; height: number },
+  screenSize: { width: number; height: number }
+): { src: Rect; dst: Rect } | null {
+  let sx0 = Math.floor(tile.ax);
+  let sy0 = Math.floor(tile.ay);
+  let dx0 = Math.floor(tile.dx);
+  let dy0 = Math.floor(tile.dy);
+  let w = Math.floor(tile.w);
+  let h = Math.floor(tile.h);
+  if (w <= 0 || h <= 0) return null;
+
+  if (sx0 < 0) {
+    const cut = -sx0;
+    sx0 += cut;
+    dx0 += cut;
+    w -= cut;
+  }
+  if (sy0 < 0) {
+    const cut = -sy0;
+    sy0 += cut;
+    dy0 += cut;
+    h -= cut;
+  }
+  if (dx0 < 0) {
+    const cut = -dx0;
+    sx0 += cut;
+    dx0 += cut;
+    w -= cut;
+  }
+  if (dy0 < 0) {
+    const cut = -dy0;
+    sy0 += cut;
+    dy0 += cut;
+    h -= cut;
+  }
+
+  w = Math.min(w, atlasSize.width - sx0, screenSize.width - dx0);
+  h = Math.min(h, atlasSize.height - sy0, screenSize.height - dy0);
+  if (w <= 0 || h <= 0) return null;
+
+  return {
+    src: { x: sx0, y: sy0, width: w, height: h },
+    dst: { x: dx0, y: dy0, width: w, height: h },
+  };
+}
+
+function rectsListEqual(a: Rect[], b: Rect[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].x !== b[i].x ||
+      a[i].y !== b[i].y ||
+      a[i].width !== b[i].width ||
+      a[i].height !== b[i].height
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+class DisplayOverlayHost {
+  win: BrowserWindow | null = null;
+  offscreenWin: BrowserWindow | null = null;
+  dragWin: BrowserWindow | null = null;
+
   private interactive = false;
   private loaded = false;
   private pendingShow = false;
   private lowPowerMode = true;
   private enabled = false;
+  private active = true;
   private destroyingLayer = false;
   private layerShellUnsupported = false;
   private layerProc: ChildProcess | null = null;
   private layerStdoutBuf = '';
   private layerConfiguredSize: { width: number; height: number } | null = null;
+  private currentDpr = 1;
+  private dirtyIsDip: boolean | null = null;
   private shmFd: number | null = null;
   private shmPath: string | null = null;
   private shmSize = { w: 0, h: 0, frameBytes: 0 };
-  private shmGen = 0;
+  private slotBusy: [boolean, boolean] = [false, false];
   private nextSlot = 0;
   private reapplyTimers = new Set<NodeJS.Timeout>();
-  // Frame pacing / partial uploads for the layer-shell path.
+  private retryTimer: NodeJS.Timeout | null = null;
+  private healthyTimer: NodeJS.Timeout | null = null;
+  private crashRetries = 0;
   private pendingImage: Electron.NativeImage | null = null;
   private pendingDirty: Rect | null = null;
-  private lastSentDirty: Rect | null = null;
+  private slotDamage: [Rect | null, Rect | null] = [null, null];
+  private paintRectsDip: Rect[] | null = null;
+  private prevSlotPaintRects: [Rect[], Rect[]] = [[], []];
+  private atlasLayout: OverlayAtlasLayout | null = null;
+  private prevSlotAtlasRects: [Rect[], Rect[]] = [[], []];
   private frameInFlight = false;
   private frameWatchdog: NodeJS.Timeout | null = null;
   private hitRects = '';
@@ -419,24 +617,53 @@ export class OverlayController {
     process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY);
 
   constructor(
+    readonly monitorId: string,
     private preloadPath: string,
     private loadTarget: () => string,
     private isDev: boolean
   ) {}
 
+  private getDisplay(): Display {
+    return resolveTargetDisplay(this.monitorId);
+  }
+
+  private loadOverlayUrl(
+    win: BrowserWindow,
+    atlasOpts?: { width: number; height: number }
+  ): void {
+    const target = this.loadTarget();
+    const query: Record<string, string> = { monitor: this.monitorId };
+    if (atlasOpts) {
+      query.atlas = '1';
+      query.sw = String(Math.max(1, Math.round(atlasOpts.width)));
+      query.sh = String(Math.max(1, Math.round(atlasOpts.height)));
+    }
+    if (this.isDev) {
+      const sep = target.includes('?') ? '&' : '?';
+      const qs = new URLSearchParams(query).toString();
+      void win.loadURL(`${target}${sep}${qs}`);
+    } else {
+      void win.loadFile(target, { query });
+    }
+  }
+
   isLayerShellActive(): boolean {
     return Boolean(this.layerProc && !this.layerProc.killed && !this.layerShellUnsupported);
   }
 
-  setLowPowerMode(lowPower: boolean): void {
-    this.lowPowerMode = lowPower;
-    if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
-      try {
-        this.offscreenWin.webContents.setFrameRate(lowPower ? 24 : 30);
-      } catch {
-        // ignore
-      }
-    }
+  ownsWebContents(wc: Electron.WebContents): boolean {
+    return (
+      (this.offscreenWin !== null && !this.offscreenWin.isDestroyed() && this.offscreenWin.webContents === wc) ||
+      (this.dragWin !== null && !this.dragWin.isDestroyed() && this.dragWin.webContents === wc) ||
+      (this.win !== null && !this.win.isDestroyed() && this.win.webContents === wc)
+    );
+  }
+
+  getPrimaryWindow(): BrowserWindow | null {
+    if (this.dragWin && !this.dragWin.isDestroyed()) return this.dragWin;
+    if (this.offscreenWin && !this.offscreenWin.isDestroyed()) return this.offscreenWin;
+    if (this.win && !this.win.isDestroyed()) return this.win;
+    return null;
   }
 
   getWindows(): BrowserWindow[] {
@@ -449,11 +676,123 @@ export class OverlayController {
     return out;
   }
 
-  getWindow(): BrowserWindow | null {
-    if (this.dragWin && !this.dragWin.isDestroyed()) return this.dragWin;
-    if (this.offscreenWin && !this.offscreenWin.isDestroyed()) return this.offscreenWin;
-    if (this.win && !this.win.isDestroyed()) return this.win;
-    return null;
+  getWindowEntries(): Array<{ win: BrowserWindow; monitorId: string; display: Display }> {
+    const display = this.getDisplay();
+    return this.getWindows().map((win) => ({ win, monitorId: this.monitorId, display }));
+  }
+
+  setLowPowerMode(lowPower: boolean): void {
+    const prev = this.lowPowerMode;
+    this.lowPowerMode = lowPower;
+    if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
+      try {
+        this.offscreenWin.webContents.setFrameRate(lowPower ? 20 : 30);
+      } catch {
+        // ignore
+      }
+      if (prev !== lowPower && this.layerConfiguredSize) {
+        const display = this.getDisplay();
+        const desiredDpr = computeOffscreenDpr(this.layerConfiguredSize, display.scaleFactor, lowPower);
+        if (Math.abs(desiredDpr - this.currentDpr) > 0.05) {
+          this.recreateOffscreenWindow(this.layerConfiguredSize.width, this.layerConfiguredSize.height);
+        }
+      }
+    }
+  }
+
+  setHitRects(sender: Electron.WebContents, rects: string): void {
+    if (!this.offscreenWin || this.offscreenWin.isDestroyed()) return;
+    if (sender !== this.offscreenWin.webContents) return;
+    this.hitRects = typeof rects === 'string' ? rects.slice(0, 6000) : '';
+    this.pushHitRects();
+  }
+
+  setPaintRects(sender: Electron.WebContents, rects: string): void {
+    if (!this.offscreenWin || this.offscreenWin.isDestroyed()) return;
+    if (sender !== this.offscreenWin.webContents) return;
+    if (typeof rects !== 'string' || rects === '*') {
+      if (this.paintRectsDip !== null) {
+        this.paintRectsDip = null;
+        if (this.shmSize.w > 0 && this.shmSize.h > 0) {
+          const full: Rect = { x: 0, y: 0, width: this.shmSize.w, height: this.shmSize.h };
+          this.slotDamage = [full, full];
+        }
+      }
+      return;
+    }
+    this.paintRectsDip = parseRectsString(rects.slice(0, 6000));
+  }
+
+  setAtlasLayout(sender: Electron.WebContents, layout: OverlayAtlasLayout): void {
+    const ow = this.offscreenWin;
+    if (!ow || ow.isDestroyed() || sender !== ow.webContents) return;
+    if (!layout || typeof layout !== 'object' || !Array.isArray(layout.tiles)) return;
+
+    const cleanTiles = layout.tiles
+      .filter(
+        (t) =>
+          t &&
+          Number.isFinite(t.ax) &&
+          Number.isFinite(t.ay) &&
+          Number.isFinite(t.w) &&
+          Number.isFinite(t.h) &&
+          Number.isFinite(t.dx) &&
+          Number.isFinite(t.dy) &&
+          t.w > 0 &&
+          t.h > 0
+      )
+      .slice(0, 64);
+
+    const atlasW = Number.isFinite(layout.atlasW) ? layout.atlasW : 256;
+    const atlasH = Number.isFinite(layout.atlasH) ? layout.atlasH : 256;
+    this.atlasLayout = { atlasW, atlasH, tiles: cleanTiles };
+
+    const needW = Math.max(64, Math.min(2048, Math.ceil(atlasW / 32) * 32));
+    const needH = Math.max(64, Math.min(2048, Math.ceil(atlasH / 32) * 32));
+    const [curW, curH] = ow.getContentSize();
+    if (curW !== needW || curH !== needH) {
+      this.dirtyIsDip = null;
+      ow.setContentSize(needW, needH);
+    }
+
+    if (!this.interactive && this.active && this.enabled && !this.frameInFlight) {
+      if (this.pendingImage) {
+        this.flushLayerFrame();
+      } else {
+        try {
+          ow.webContents.invalidate();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  setActive(sender: Electron.WebContents, active: boolean): void {
+    if (!this.offscreenWin || this.offscreenWin.isDestroyed()) return;
+    if (sender !== this.offscreenWin.webContents) return;
+    if (this.active === active) return;
+    this.active = active;
+
+    if (!this.isLayerShellActive() || this.interactive || !this.enabled) return;
+
+    if (!active) {
+      try {
+        this.offscreenWin.webContents.stopPainting();
+      } catch {
+        // ignore
+      }
+      this.pushHitRects();
+      this.clearLayerFrame();
+    } else {
+      this.pushHitRects();
+      try {
+        this.offscreenWin.webContents.startPainting();
+        this.offscreenWin.webContents.invalidate();
+      } catch {
+        // ignore
+      }
+    }
   }
 
   private canUseLayerShell(): boolean {
@@ -474,53 +813,56 @@ export class OverlayController {
     }
   }
 
-  /**
-   * Pet hit boxes reported by the offscreen overlay renderer ("x,y,w,h;...").
-   * Only those regions of the layer surface receive pointer input; everything else
-   * stays click-through to the desktop.
-   */
-  setHitRects(sender: Electron.WebContents, rects: string): void {
-    if (!this.offscreenWin || this.offscreenWin.isDestroyed()) return;
-    if (sender !== this.offscreenWin.webContents) return;
-    this.hitRects = typeof rects === 'string' ? rects.slice(0, 6000) : '';
-    this.pushHitRects();
-  }
-
   private pushHitRects(): void {
-    const desired = this.interactive || !this.layerConfiguredSize ? '' : this.hitRects;
+    const desired =
+      this.interactive || !this.active || !this.layerConfiguredSize ? '' : this.hitRects;
     if (desired === this.sentHitRects) return;
     this.sentHitRects = desired;
     this.sendLayerCmd({ op: 'input', rects: desired });
   }
 
-  /** Clear the layer surface by committing a fully transparent frame (keeps it mapped). */
+  private pickFreeSlot(): number {
+    if (!this.slotBusy[this.nextSlot]) return this.nextSlot;
+    const alt = this.nextSlot ^ 1;
+    if (!this.slotBusy[alt]) return alt;
+    return this.nextSlot;
+  }
+
   private clearLayerFrame(): void {
     const size = this.layerConfiguredSize;
     if (!size || !this.isLayerShellActive()) return;
-    if (!this.ensureShm(size.width, size.height) || this.shmFd === null) return;
-    const bytes = this.shmSize.frameBytes;
-    const zero = Buffer.alloc(bytes);
-    try {
-      fs.writeSync(this.shmFd, zero, 0, bytes, 0);
-      fs.writeSync(this.shmFd, zero, 0, bytes, bytes);
-    } catch {
-      return;
-    }
+    const bufW = Math.max(1, Math.round(size.width * this.currentDpr));
+    const bufH = Math.max(1, Math.round(size.height * this.currentDpr));
+    if (!this.ensureShm(bufW, bufH) || this.shmFd === null) return;
     this.pendingImage = null;
     this.pendingDirty = null;
-    // Both slots are blank now; next real frames must be uploaded in full.
-    this.lastSentDirty = { x: 0, y: 0, width: this.shmSize.w, height: this.shmSize.h };
-    const slot = this.nextSlot;
+    const full: Rect = { x: 0, y: 0, width: this.shmSize.w, height: this.shmSize.h };
+    this.slotDamage = [full, full];
+    this.prevSlotPaintRects = [[], []];
+    this.prevSlotAtlasRects = [[], []];
+    const slot = this.pickFreeSlot();
     this.nextSlot = slot ^ 1;
-    this.sendFrameCmd(slot, this.lastSentDirty);
-  }
-
-  private sendFrameCmd(slot: number, r: Rect): void {
+    this.slotBusy[slot] = true;
     this.frameInFlight = true;
     if (this.frameWatchdog) clearTimeout(this.frameWatchdog);
-    // If the compositor never sends frame-done (output off, etc.) don't stall forever.
     this.frameWatchdog = setTimeout(() => this.onLayerFrameDone(), 500);
-    this.sendLayerCmd({ op: 'frame', slot, dx: r.x, dy: r.y, dw: r.width, dh: r.height });
+    this.sendLayerCmd({ op: 'zero', slot });
+  }
+
+  private sendFrameCmd(slot: number, r: Rect, staged: boolean): void {
+    this.frameInFlight = true;
+    this.slotBusy[slot] = true;
+    if (this.frameWatchdog) clearTimeout(this.frameWatchdog);
+    this.frameWatchdog = setTimeout(() => this.onLayerFrameDone(), 500);
+    this.sendLayerCmd({
+      op: 'frame',
+      slot,
+      dx: r.x,
+      dy: r.y,
+      dw: r.width,
+      dh: r.height,
+      ...(staged ? { staged: 1 } : {}),
+    });
   }
 
   private onLayerFrameDone(): void {
@@ -532,11 +874,6 @@ export class OverlayController {
     this.flushLayerFrame();
   }
 
-  /**
-   * Uploads only the changed region of the latest offscreen frame into the next shm slot.
-   * Because we double-buffer, the target slot is two frames old, so we copy the union of
-   * this frame's damage and the previous frame's damage.
-   */
   private flushLayerFrame(): void {
     if (this.frameInFlight || !this.pendingImage || !this.pendingDirty) return;
     if (this.interactive || !this.isLayerShellActive()) return;
@@ -546,43 +883,176 @@ export class OverlayController {
     this.pendingDirty = null;
 
     const size = image.getSize();
+    if (this.isLinuxWayland && this.layerConfiguredSize) {
+      if (!this.atlasLayout) {
+        // Wait for initial atlas layout before allocating SHM or committing pixels.
+        return;
+      }
+      const dpr = this.currentDpr;
+      const layerBufW = Math.max(1, Math.round(this.layerConfiguredSize.width * dpr));
+      const layerBufH = Math.max(1, Math.round(this.layerConfiguredSize.height * dpr));
+      const freshShm =
+        this.shmFd === null || this.shmSize.w !== layerBufW || this.shmSize.h !== layerBufH;
+      if (!this.ensureShm(layerBufW, layerBufH) || this.shmFd === null) return;
+      if (freshShm) {
+        this.prevSlotAtlasRects = [[], []];
+      }
+
+      const slot = this.pickFreeSlot();
+      const screenSize = { width: layerBufW, height: layerBufH };
+      const clipped: Array<{ src: Rect; dst: Rect }> = [];
+      for (const t of this.atlasLayout.tiles) {
+        const pair = clipAtlasTileToScreen(
+          {
+            ax: t.ax * dpr,
+            ay: t.ay * dpr,
+            w: t.w * dpr,
+            h: t.h * dpr,
+            dx: t.dx * dpr,
+            dy: t.dy * dpr,
+          },
+          size,
+          screenSize
+        );
+        if (pair) clipped.push(pair);
+      }
+
+      const dstRects = clipped.map((c) => c.dst);
+      const prevRects = this.prevSlotAtlasRects[slot];
+      const needClear = !freshShm && prevRects.length > 0 && !rectsListEqual(prevRects, dstRects);
+      const clearStr = needClear
+        ? prevRects.map((pr) => `${pr.x},${pr.y},${pr.width},${pr.height}`).join(';')
+        : '';
+
+      if (clipped.length === 0 && !clearStr) {
+        return;
+      }
+
+      const rectParts: string[] = [];
+      try {
+        const stagingOffset = this.shmSize.frameBytes * 2;
+        let offset = 0;
+        for (const { src, dst } of clipped) {
+          const rectBytes = src.width * 4 * src.height;
+          if (offset + rectBytes > this.shmSize.frameBytes) break;
+          const bmp = image.crop(src).toBitmap();
+          if (bmp.length < rectBytes) {
+            throw new Error('short atlas bitmap');
+          }
+          fs.writeSync(this.shmFd, bmp, 0, rectBytes, stagingOffset + offset);
+          offset += rectBytes;
+          rectParts.push(`${dst.x},${dst.y},${dst.width},${dst.height}`);
+        }
+      } catch {
+        return;
+      }
+
+      this.prevSlotAtlasRects[slot] = dstRects;
+      this.nextSlot = slot ^ 1;
+      this.frameInFlight = true;
+      this.slotBusy[slot] = true;
+      if (this.frameWatchdog) clearTimeout(this.frameWatchdog);
+      this.frameWatchdog = setTimeout(() => this.onLayerFrameDone(), 500);
+      this.sendLayerCmd({
+        op: 'frame_rects',
+        slot,
+        ...(clearStr ? { clear: clearStr } : {}),
+        ...(rectParts.length > 0 ? { rects: rectParts.join(';') } : {}),
+      });
+      return;
+    }
+
     const freshShm =
       this.shmFd === null || this.shmSize.w !== size.width || this.shmSize.h !== size.height;
     if (!this.ensureShm(size.width, size.height) || this.shmFd === null) return;
-    const full = { x: 0, y: 0, width: size.width, height: size.height };
-    if (freshShm) this.lastSentDirty = full;
+    const full: Rect = { x: 0, y: 0, width: size.width, height: size.height };
+    if (freshShm) {
+      this.slotDamage = [full, full];
+    } else {
+      this.slotDamage[0] = this.slotDamage[0] ? unionRect(this.slotDamage[0], dirty) : dirty;
+      this.slotDamage[1] = this.slotDamage[1] ? unionRect(this.slotDamage[1], dirty) : dirty;
+    }
 
-    const region = this.lastSentDirty ? unionRect(dirty, this.lastSentDirty) : full;
-    const r = clampRect(region, size.width, size.height);
+    const slot = this.pickFreeSlot();
+    const ow = this.offscreenWin;
+    let currentScaledRects: Rect[] | null = null;
+    if (this.paintRectsDip && this.paintRectsDip.length > 0 && ow && !ow.isDestroyed()) {
+      const [contentW, contentH] = ow.getContentSize();
+      const sx = size.width / Math.max(1, contentW);
+      const sy = size.height / Math.max(1, contentH);
+      const scaled: Rect[] = [];
+      for (const pr of this.paintRectsDip) {
+        const clamped = clampRect(
+          { x: pr.x * sx, y: pr.y * sy, width: pr.width * sx, height: pr.height * sy },
+          size.width,
+          size.height
+        );
+        if (clamped) scaled.push(clamped);
+      }
+      currentScaledRects = scaled;
+    }
+
+    const r = clampRect(this.slotDamage[slot] ?? full, size.width, size.height);
     if (!r) return;
 
-    const stride = size.width * 4;
-    const slotBase = this.nextSlot * this.shmSize.frameBytes;
+    if (!freshShm && currentScaledRects && currentScaledRects.length > 0) {
+      const combined = [...currentScaledRects, ...this.prevSlotPaintRects[slot]];
+      const merged = mergeOverlappingRects(combined, 8)
+        .map((mr) => clampRect(mr, size.width, size.height))
+        .filter((mr): mr is Rect => mr !== null);
+      const mergedArea = merged.reduce((sum, mr) => sum + mr.width * mr.height, 0);
+      const singleArea = r.width * r.height;
+      const totalBytes = mergedArea * 4;
+      if (
+        merged.length > 0 &&
+        merged.length <= 16 &&
+        totalBytes <= this.shmSize.frameBytes &&
+        (mergedArea < singleArea * 0.75 || singleArea > 300_000)
+      ) {
+        try {
+          const stagingOffset = this.shmSize.frameBytes * 2;
+          let offset = 0;
+          const parts: string[] = [];
+          for (const mr of merged) {
+            const bmp = image.crop(mr).toBitmap();
+            const rectBytes = mr.width * 4 * mr.height;
+            if (bmp.length < rectBytes) {
+              throw new Error('short bitmap');
+            }
+            fs.writeSync(this.shmFd, bmp, 0, rectBytes, stagingOffset + offset);
+            offset += rectBytes;
+            parts.push(`${mr.x},${mr.y},${mr.width},${mr.height}`);
+          }
+          this.prevSlotPaintRects[slot] = currentScaledRects;
+          this.slotDamage[slot] = null;
+          this.nextSlot = slot ^ 1;
+          this.frameInFlight = true;
+          this.slotBusy[slot] = true;
+          if (this.frameWatchdog) clearTimeout(this.frameWatchdog);
+          this.frameWatchdog = setTimeout(() => this.onLayerFrameDone(), 500);
+          this.sendLayerCmd({ op: 'frame_rects', slot, rects: parts.join(';') });
+          return;
+        } catch {
+          // fall through to single-rect upload
+        }
+      }
+    }
+
     try {
       const bmp = image.crop(r).toBitmap();
       const rowBytes = r.width * 4;
       if (bmp.length < rowBytes * r.height) return;
-      if (r.x === 0 && r.width === size.width) {
-        fs.writeSync(this.shmFd, bmp, 0, rowBytes * r.height, slotBase + r.y * stride);
-      } else {
-        for (let row = 0; row < r.height; row++) {
-          fs.writeSync(
-            this.shmFd,
-            bmp,
-            row * rowBytes,
-            rowBytes,
-            slotBase + (r.y + row) * stride + r.x * 4
-          );
-        }
-      }
+      // Single writeSync into staging slot (slot 2); the native C helper memcpys rows into mmap.
+      const stagingOffset = this.shmSize.frameBytes * 2;
+      fs.writeSync(this.shmFd, bmp, 0, rowBytes * r.height, stagingOffset);
     } catch {
       return;
     }
 
-    const slot = this.nextSlot;
+    this.prevSlotPaintRects[slot] = currentScaledRects ?? [];
+    this.slotDamage[slot] = null;
     this.nextSlot = slot ^ 1;
-    this.lastSentDirty = dirty;
-    this.sendFrameCmd(slot, r);
+    this.sendFrameCmd(slot, r, true);
   }
 
   private resetFramePacing(): void {
@@ -593,7 +1063,10 @@ export class OverlayController {
     this.frameInFlight = false;
     this.pendingImage = null;
     this.pendingDirty = null;
-    this.lastSentDirty = null;
+    this.slotDamage = [null, null];
+    this.prevSlotPaintRects = [[], []];
+    this.prevSlotAtlasRects = [[], []];
+    this.slotBusy = [false, false];
   }
 
   private handleLayerPointer(msg: { ev?: string; x?: number; y?: number; button?: string }): void {
@@ -603,30 +1076,55 @@ export class OverlayController {
     const y = Math.round(Number(msg.y) || 0);
     const button = msg.button === 'right' ? 'right' : msg.button === 'middle' ? 'middle' : 'left';
     const wc = ow.webContents;
+
+    let targetX = x;
+    let targetY = y;
+    let shouldSendInput = true;
+    if (this.atlasLayout !== null) {
+      try {
+        wc.send('poko:atlas-pointer', { ev: msg.ev || '', x, y, button });
+      } catch {
+        // ignore
+      }
+      let matched = false;
+      for (let i = this.atlasLayout.tiles.length - 1; i >= 0; i--) {
+        const t = this.atlasLayout.tiles[i];
+        if (x >= t.dx && x < t.dx + t.w && y >= t.dy && y < t.dy + t.h) {
+          targetX = Math.round(t.ax + (x - t.dx));
+          targetY = Math.round(t.ay + (y - t.dy));
+          matched = true;
+          break;
+        }
+      }
+      shouldSendInput = matched;
+    }
+
+    if (msg.ev === 'down' && button === 'left') this.pointerButtonDown = true;
+    if ((msg.ev === 'up' && button === 'left') || msg.ev === 'leave') this.pointerButtonDown = false;
+    if (!shouldSendInput) return;
+
     try {
       switch (msg.ev) {
         case 'enter':
-          wc.sendInputEvent({ type: 'mouseEnter', x, y });
-          wc.sendInputEvent({ type: 'mouseMove', x, y });
+          wc.sendInputEvent({ type: 'mouseEnter', x: targetX, y: targetY });
+          wc.sendInputEvent({ type: 'mouseMove', x: targetX, y: targetY });
           break;
         case 'move':
           wc.sendInputEvent({
             type: 'mouseMove',
-            x,
-            y,
+            x: targetX,
+            y: targetY,
             modifiers: this.pointerButtonDown ? ['leftbuttondown'] : [],
           });
           break;
         case 'down':
-          if (button === 'left') this.pointerButtonDown = true;
-          wc.sendInputEvent({ type: 'mouseDown', x, y, button, clickCount: 1 });
+          wc.sendInputEvent({ type: 'mouseDown', x: targetX, y: targetY, button, clickCount: 1 });
           break;
         case 'up':
-          if (button === 'left') this.pointerButtonDown = false;
-          wc.sendInputEvent({ type: 'mouseUp', x, y, button, clickCount: 1 });
+          wc.sendInputEvent({ type: 'mouseUp', x: targetX, y: targetY, button, clickCount: 1 });
           break;
         case 'leave':
-          wc.sendInputEvent({ type: 'mouseLeave', x, y });
+          wc.sendInputEvent({ type: 'mouseLeave', x: targetX, y: targetY });
           break;
         default:
           break;
@@ -654,6 +1152,7 @@ export class OverlayController {
       this.shmPath = null;
     }
     this.shmSize = { w: 0, h: 0, frameBytes: 0 };
+    this.slotBusy = [false, false];
     this.nextSlot = 0;
   }
 
@@ -671,13 +1170,15 @@ export class OverlayController {
 
     this.closeShm();
     const baseDir = process.env.XDG_RUNTIME_DIR || '/tmp';
-    const filePath = path.join(baseDir, `poko-layer-${process.pid}-${++this.shmGen}.shm`);
+    const filePath = path.join(baseDir, `poko-layer-${process.pid}-${++shmGenCounter}.shm`);
     try {
       const fd = fs.openSync(filePath, 'w+', 0o600);
-      fs.ftruncateSync(fd, frameBytes * 2);
+      // 3 slots: 2 Wayland pool buffers + 1 staging slot for single-syscall uploads.
+      fs.ftruncateSync(fd, frameBytes * 3);
       this.shmFd = fd;
       this.shmPath = filePath;
       this.shmSize = { w: width, h: height, frameBytes };
+      this.slotBusy = [false, false];
       this.nextSlot = 0;
       this.sendLayerCmd({ op: 'init', path: filePath, width, height, stride });
       return true;
@@ -687,18 +1188,42 @@ export class OverlayController {
     }
   }
 
+  private recreateOffscreenWindow(width: number, height: number): void {
+    if (this.offscreenWin) {
+      const ow = this.offscreenWin;
+      this.offscreenWin = null;
+      if (!ow.isDestroyed()) ow.destroy();
+    }
+    this.resetFramePacing();
+    this.dirtyIsDip = null;
+    this.closeShm();
+    const ow = this.ensureOffscreenWindow(width, height);
+    if (!this.interactive && this.active && this.enabled) {
+      ow.webContents.startPainting();
+      ow.webContents.invalidate();
+    }
+  }
+
   private ensureOffscreenWindow(width: number, height: number): BrowserWindow {
     if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
-      const [curW, curH] = this.offscreenWin.getContentSize();
-      if (curW !== width || curH !== height) {
-        this.offscreenWin.setContentSize(width, height);
+      try {
+        this.offscreenWin.webContents.send('poko:overlay-screen-size', { width, height });
+      } catch {
+        // ignore
       }
       return this.offscreenWin;
     }
 
+    const display = this.getDisplay();
+    const dpr = computeOffscreenDpr({ width, height }, display.scaleFactor, this.lowPowerMode);
+    this.currentDpr = dpr;
+    this.dirtyIsDip = null;
+    this.atlasLayout = null;
+    this.prevSlotAtlasRects = [[], []];
+
     const win = new BrowserWindow({
-      width,
-      height,
+      width: 256,
+      height: 256,
       transparent: true,
       frame: false,
       show: false,
@@ -707,19 +1232,46 @@ export class OverlayController {
         preload: path.resolve(this.preloadPath),
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
-        offscreen: { useSharedTexture: false, deviceScaleFactor: 1 },
+        sandbox: true,
+        offscreen: { useSharedTexture: false, deviceScaleFactor: dpr },
         backgroundThrottling: false,
       },
     });
 
-    win.webContents.setFrameRate(this.lowPowerMode ? 24 : 30);
+    attachNavigationGuards(win, this.isDev);
+    win.webContents.setFrameRate(this.lowPowerMode ? 20 : 30);
 
     win.webContents.on('paint', (_event, dirty, image) => {
-      if (this.interactive || !this.isLayerShellActive()) return;
+      if (this.interactive || !this.active || !this.isLayerShellActive()) return;
       const size = image.getSize();
       if (size.width <= 0 || size.height <= 0) return;
-      const rect = clampRect(dirty, size.width, size.height);
+
+      let scaledDirty: Rect = dirty;
+      const [contentW, contentH] = win.getContentSize();
+      if (contentW > 0 && contentH > 0) {
+        const sx = size.width / contentW;
+        const sy = size.height / contentH;
+        if (sx > 1.01 || sy > 1.01) {
+          if (this.dirtyIsDip === null) {
+            if (dirty.width >= size.width - 2 || dirty.height >= size.height - 2) {
+              this.dirtyIsDip = false;
+            } else if (dirty.width >= contentW - 2 || dirty.height >= contentH - 2) {
+              this.dirtyIsDip = true;
+            }
+          }
+          const treatAsDip = this.dirtyIsDip !== false;
+          if (treatAsDip) {
+            scaledDirty = {
+              x: dirty.x * sx,
+              y: dirty.y * sy,
+              width: dirty.width * sx,
+              height: dirty.height * sy,
+            };
+          }
+        }
+      }
+
+      const rect = clampRect(scaledDirty, size.width, size.height);
       if (!rect) return;
       this.pendingDirty = this.pendingDirty ? unionRect(this.pendingDirty, rect) : rect;
       this.pendingImage = image;
@@ -727,7 +1279,7 @@ export class OverlayController {
     });
 
     win.webContents.once('did-finish-load', () => {
-      if (!win.isDestroyed() && !this.interactive && this.enabled) {
+      if (!win.isDestroyed() && !this.interactive && this.active && this.enabled) {
         win.webContents.startPainting();
         win.webContents.invalidate();
       }
@@ -739,13 +1291,7 @@ export class OverlayController {
       }
     });
 
-    const target = this.loadTarget();
-    if (this.isDev) {
-      void win.loadURL(target);
-    } else {
-      void win.loadFile(target);
-    }
-
+    this.loadOverlayUrl(win, { width, height });
     this.offscreenWin = win;
     return win;
   }
@@ -761,8 +1307,7 @@ export class OverlayController {
       applyHyprlandRuntimeRules();
     }
 
-    const primary = screen.getPrimaryDisplay();
-    const { x, y, width, height } = primary.bounds;
+    const { x, y, width, height } = this.getDisplay().bounds;
 
     const win = new BrowserWindow({
       title: OVERLAY_DRAG_TITLE,
@@ -786,10 +1331,11 @@ export class OverlayController {
         preload: path.resolve(this.preloadPath),
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
       },
     });
 
+    attachNavigationGuards(win, this.isDev);
     win.setMenuBarVisibility(false);
     try {
       win.setAlwaysOnTop(true, 'screen-saver');
@@ -815,13 +1361,7 @@ export class OverlayController {
       }
     });
 
-    const target = this.loadTarget();
-    if (this.isDev) {
-      void win.loadURL(target);
-    } else {
-      void win.loadFile(target);
-    }
-
+    this.loadOverlayUrl(win);
     this.dragWin = win;
     return win;
   }
@@ -836,8 +1376,20 @@ export class OverlayController {
     }
   }
 
+  private clearRecoveryTimers(): void {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (this.healthyTimer) {
+      clearTimeout(this.healthyTimer);
+      this.healthyTimer = null;
+    }
+  }
+
   private destroyLayerShell(): void {
     this.destroyingLayer = true;
+    this.clearRecoveryTimers();
     this.closeDragWindow();
     if (this.offscreenWin) {
       const ow = this.offscreenWin;
@@ -873,7 +1425,7 @@ export class OverlayController {
     if (this.layerProc && !this.layerProc.killed) {
       if (this.interactive) {
         this.openDragWindow();
-      } else if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
+      } else if (this.offscreenWin && !this.offscreenWin.isDestroyed() && this.active) {
         this.offscreenWin.webContents.startPainting();
         this.offscreenWin.webContents.invalidate();
       }
@@ -883,7 +1435,19 @@ export class OverlayController {
     const binPath = resolveLayerOverlayBinaryPath();
     if (!binPath) return false;
 
-    const proc = spawn(binPath, [], {
+    const display = this.getDisplay();
+    const args: string[] = [
+      '--output-x',
+      String(Math.round(display.bounds.x)),
+      '--output-y',
+      String(Math.round(display.bounds.y)),
+    ];
+    const connector = extractConnectorName(display.label);
+    if (connector) {
+      args.push('--output-name', connector);
+    }
+
+    const proc = spawn(binPath, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.layerProc = proc;
@@ -891,6 +1455,14 @@ export class OverlayController {
     this.layerConfiguredSize = null;
     this.sentHitRects = null;
     this.resetFramePacing();
+
+    proc.stderr?.on('data', (chunk: Buffer) => {
+      if (this.isDev) {
+        const text = chunk.toString('utf8').trim();
+        if (text) console.warn('[poko-layer-overlay]', text.slice(0, 500));
+      }
+    });
+    proc.stderr?.resume();
 
     proc.stdout?.on('data', (chunk: Buffer) => {
       this.layerStdoutBuf += chunk.toString('utf8');
@@ -911,10 +1483,33 @@ export class OverlayController {
       this.layerProc = null;
       this.layerConfiguredSize = null;
       this.closeShm();
+      this.resetFramePacing();
+      if (this.healthyTimer) {
+        clearTimeout(this.healthyTimer);
+        this.healthyTimer = null;
+      }
 
       if (this.destroyingLayer || !this.enabled) return;
 
       if (code === 2 || !wasConfigured) {
+        this.layerShellUnsupported = true;
+        this.destroyLayerShell();
+        this.enableFallbackWindow();
+        return;
+      }
+
+      // Unexpected crash after running: restart with bounded exponential backoff.
+      if (this.crashRetries < MAX_LAYER_RETRIES) {
+        this.crashRetries += 1;
+        const delayMs = 250 * Math.pow(2, this.crashRetries - 1);
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          if (!this.enabled || this.layerShellUnsupported || this.isLayerShellActive()) return;
+          if (!this.startLayerShell()) {
+            this.enableFallbackWindow();
+          }
+        }, delayMs);
+      } else {
         this.layerShellUnsupported = true;
         this.destroyLayerShell();
         this.enableFallbackWindow();
@@ -943,6 +1538,7 @@ export class OverlayController {
         type?: string;
         width?: number;
         height?: number;
+        slot?: number;
         ev?: string;
         x?: number;
         y?: number;
@@ -950,6 +1546,12 @@ export class OverlayController {
       };
       if (msg.type === 'done') {
         this.onLayerFrameDone();
+        return;
+      }
+      if (msg.type === 'release') {
+        if (msg.slot === 0 || msg.slot === 1) {
+          this.slotBusy[msg.slot] = false;
+        }
         return;
       }
       if (msg.type === 'pointer') {
@@ -965,17 +1567,32 @@ export class OverlayController {
         return;
       }
       if (msg.type === 'configured' && this.enabled) {
-        const primary = screen.getPrimaryDisplay().bounds;
-        const width = Math.max(1, Math.round(msg.width && msg.width > 0 ? msg.width : primary.width));
+        if (this.healthyTimer) clearTimeout(this.healthyTimer);
+        this.healthyTimer = setTimeout(() => {
+          this.crashRetries = 0;
+          this.healthyTimer = null;
+        }, 10_000);
+
+        const bounds = this.getDisplay().bounds;
+        const width = Math.max(1, Math.round(msg.width && msg.width > 0 ? msg.width : bounds.width));
         const height = Math.max(
           1,
-          Math.round(msg.height && msg.height > 0 ? msg.height : primary.height)
+          Math.round(msg.height && msg.height > 0 ? msg.height : bounds.height)
         );
+        if (
+          this.layerConfiguredSize &&
+          this.layerConfiguredSize.width === width &&
+          this.layerConfiguredSize.height === height &&
+          this.offscreenWin &&
+          !this.offscreenWin.isDestroyed()
+        ) {
+          return;
+        }
         this.layerConfiguredSize = { width, height };
         const ow = this.ensureOffscreenWindow(width, height);
         this.sentHitRects = null;
         this.pushHitRects();
-        if (this.interactive) {
+        if (this.interactive || !this.active) {
           ow.webContents.stopPainting();
           this.clearLayerFrame();
         } else {
@@ -999,15 +1616,14 @@ export class OverlayController {
   }
 
   ensureCreated(): BrowserWindow {
-    const existing = this.getWindow();
+    const existing = this.getPrimaryWindow();
     if (existing) return existing;
 
     if (detectHyprlandSession()) {
       applyHyprlandRuntimeRules();
     }
 
-    const primary = screen.getPrimaryDisplay();
-    const { x, y, width, height } = primary.bounds;
+    const { x, y, width, height } = this.getDisplay().bounds;
 
     const win = new BrowserWindow({
       title: this.interactive ? OVERLAY_DRAG_TITLE : OVERLAY_TITLE,
@@ -1026,8 +1642,6 @@ export class OverlayController {
       fullscreenable: false,
       acceptFirstMouse: false,
       ...(process.platform === 'win32' ? { thickFrame: false } : {}),
-      // On Wayland, focusable: false + showInactive() can prevent the surface from mapping;
-      // Hyprland's runtime `no_focus true` windowrule keeps the overlay from stealing focus.
       focusable: this.isLinuxWayland ? true : false,
       backgroundColor: '#00000000',
       show: false,
@@ -1035,10 +1649,11 @@ export class OverlayController {
         preload: path.resolve(this.preloadPath),
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
       },
     });
 
+    attachNavigationGuards(win, this.isDev);
     win.setMenuBarVisibility(false);
 
     try {
@@ -1050,7 +1665,7 @@ export class OverlayController {
     try {
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     } catch {
-      // Not supported on all window managers / Windows builds
+      // ignore
     }
 
     this.loaded = false;
@@ -1100,13 +1715,7 @@ export class OverlayController {
       this.pendingShow = false;
     });
 
-    const target = this.loadTarget();
-    if (this.isDev) {
-      void win.loadURL(target);
-    } else {
-      void win.loadFile(target);
-    }
-
+    this.loadOverlayUrl(win);
     this.win = win;
     this.applyInteractive(this.interactive);
     return win;
@@ -1141,8 +1750,6 @@ export class OverlayController {
 
   private setIgnoreMouseRaw(win: BrowserWindow, ignore: boolean): void {
     try {
-      // Never pass `{ forward: true }`: pure OS-level pass-through avoids Windows mouse hooks
-      // and Wayland input-region bugs where transparent overlays still trap mouse events.
       win.setIgnoreMouseEvents(ignore);
     } catch {
       // ignore
@@ -1150,7 +1757,7 @@ export class OverlayController {
   }
 
   private revealWindow(win: BrowserWindow): void {
-    this.syncBoundsToPrimary();
+    this.syncBounds();
     if (this.isLinuxWayland) {
       this.setIgnoreMouseRaw(win, !this.interactive);
       win.show();
@@ -1163,6 +1770,9 @@ export class OverlayController {
   }
 
   setEnabled(enabled: boolean): void {
+    if (enabled && this.enabled && (this.isLayerShellActive() || (this.win && !this.win.isDestroyed()))) {
+      return;
+    }
     this.enabled = enabled;
     if (enabled) {
       if (this.canUseLayerShell()) {
@@ -1176,7 +1786,6 @@ export class OverlayController {
       }
       this.enableFallbackWindow();
     } else {
-      // Destroy completely when disabled to free renderer RAM & WebGL contexts.
       this.pendingShow = false;
       this.destroy();
     }
@@ -1196,7 +1805,7 @@ export class OverlayController {
       } else {
         this.closeDragWindow();
         this.pushHitRects();
-        if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
+        if (this.offscreenWin && !this.offscreenWin.isDestroyed() && this.active) {
           this.offscreenWin.webContents.startPainting();
           this.offscreenWin.webContents.invalidate();
         }
@@ -1207,7 +1816,7 @@ export class OverlayController {
   }
 
   private applyInteractive(interactive: boolean): void {
-    const win = this.getWindow();
+    const win = this.getPrimaryWindow();
     if (!win) return;
 
     this.clearReapplyTimers();
@@ -1241,7 +1850,6 @@ export class OverlayController {
     }
 
     if (!win.isDestroyed()) {
-      // Wayland commits updated input regions on the next frame; nudge a real repaint.
       win.webContents.send('poko:nudge-frame');
     }
 
@@ -1250,13 +1858,31 @@ export class OverlayController {
     }
   }
 
-  syncBoundsToPrimary(): void {
-    const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
+  syncBounds(): void {
+    const display = this.getDisplay();
+    const { x, y, width, height } = display.bounds;
     if (this.dragWin && !this.dragWin.isDestroyed()) {
       this.dragWin.setBounds({ x, y, width, height });
     }
     if (this.win && !this.win.isDestroyed()) {
       this.win.setBounds({ x, y, width, height });
+    }
+    if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
+      const targetW = this.layerConfiguredSize?.width ?? width;
+      const targetH = this.layerConfiguredSize?.height ?? height;
+      const desiredDpr = computeOffscreenDpr({ width: targetW, height: targetH }, display.scaleFactor, this.lowPowerMode);
+      if (Math.abs(desiredDpr - this.currentDpr) > 0.05) {
+        this.recreateOffscreenWindow(targetW, targetH);
+      } else {
+        try {
+          this.offscreenWin.webContents.send('poko:overlay-screen-size', {
+            width: targetW,
+            height: targetH,
+          });
+        } catch {
+          // ignore
+        }
+      }
     }
   }
 
@@ -1273,5 +1899,179 @@ export class OverlayController {
       this.loaded = false;
       this.pendingShow = false;
     }
+  }
+}
+
+export class OverlayController {
+  private hosts = new Map<string, DisplayOverlayHost>();
+  private enabled = false;
+  private interactive = false;
+  private lowPowerMode = true;
+
+  constructor(
+    private preloadPath: string,
+    private loadTarget: () => string,
+    private isDev: boolean
+  ) {}
+
+  private getNeededMonitorIds(state?: PokoState): Set<string> {
+    const ids = new Set<string>(['primary']);
+    if (!state) return ids;
+    const connected = new Set(screen.getAllDisplays().map((d) => String(d.id)));
+    const primaryId = String(screen.getPrimaryDisplay().id);
+    for (const inst of state.instances) {
+      if (!inst.enabled) continue;
+      if (inst.monitorId && inst.monitorId !== 'primary' && inst.monitorId !== primaryId && connected.has(inst.monitorId)) {
+        ids.add(inst.monitorId);
+      }
+    }
+    return ids;
+  }
+
+  private ensureHost(monitorId: string): DisplayOverlayHost {
+    let host = this.hosts.get(monitorId);
+    if (!host) {
+      host = new DisplayOverlayHost(monitorId, this.preloadPath, this.loadTarget, this.isDev);
+      host.setLowPowerMode(this.lowPowerMode);
+      host.setInteractive(this.interactive);
+      if (this.enabled) {
+        host.setEnabled(true);
+      }
+      this.hosts.set(monitorId, host);
+    }
+    return host;
+  }
+
+  syncDisplays(state?: PokoState): void {
+    if (!this.enabled) {
+      for (const host of this.hosts.values()) {
+        host.syncBounds();
+      }
+      return;
+    }
+
+    const needed = this.getNeededMonitorIds(state);
+    for (const [id, host] of Array.from(this.hosts.entries())) {
+      if (!needed.has(id)) {
+        host.destroy();
+        this.hosts.delete(id);
+      } else {
+        host.syncBounds();
+      }
+    }
+    for (const id of needed) {
+      if (!this.hosts.has(id)) {
+        this.ensureHost(id);
+      }
+    }
+  }
+
+  syncBoundsToPrimary(): void {
+    this.syncDisplays();
+  }
+
+  isLayerShellActive(): boolean {
+    for (const host of this.hosts.values()) {
+      if (host.isLayerShellActive()) return true;
+    }
+    return false;
+  }
+
+  setLowPowerMode(lowPower: boolean): void {
+    this.lowPowerMode = lowPower;
+    for (const host of this.hosts.values()) {
+      host.setLowPowerMode(lowPower);
+    }
+  }
+
+  getWindows(): BrowserWindow[] {
+    const out: BrowserWindow[] = [];
+    for (const host of this.hosts.values()) {
+      for (const w of host.getWindows()) {
+        if (!out.includes(w)) out.push(w);
+      }
+    }
+    return out;
+  }
+
+  getWindowEntries(): Array<{ win: BrowserWindow; monitorId: string; display: Display }> {
+    const out: Array<{ win: BrowserWindow; monitorId: string; display: Display }> = [];
+    for (const host of this.hosts.values()) {
+      out.push(...host.getWindowEntries());
+    }
+    return out;
+  }
+
+  getWindow(): BrowserWindow | null {
+    const primary = this.hosts.get('primary')?.getPrimaryWindow();
+    if (primary) return primary;
+    for (const host of this.hosts.values()) {
+      const w = host.getPrimaryWindow();
+      if (w) return w;
+    }
+    return null;
+  }
+
+  setHitRects(sender: Electron.WebContents, rects: string): void {
+    for (const host of this.hosts.values()) {
+      if (host.ownsWebContents(sender)) {
+        host.setHitRects(sender, rects);
+        return;
+      }
+    }
+  }
+
+  setPaintRects(sender: Electron.WebContents, rects: string): void {
+    for (const host of this.hosts.values()) {
+      if (host.ownsWebContents(sender)) {
+        host.setPaintRects(sender, rects);
+        return;
+      }
+    }
+  }
+
+  setAtlasLayout(sender: Electron.WebContents, layout: OverlayAtlasLayout): void {
+    for (const host of this.hosts.values()) {
+      if (host.ownsWebContents(sender)) {
+        host.setAtlasLayout(sender, layout);
+        return;
+      }
+    }
+  }
+
+  setWindowActive(sender: Electron.WebContents, active: boolean): void {
+    for (const host of this.hosts.values()) {
+      if (host.ownsWebContents(sender)) {
+        host.setActive(sender, active);
+        return;
+      }
+    }
+  }
+
+  setEnabled(enabled: boolean, state?: PokoState): void {
+    this.enabled = enabled;
+    if (enabled) {
+      this.syncDisplays(state);
+      for (const host of this.hosts.values()) {
+        host.setEnabled(true);
+      }
+    } else {
+      this.destroy();
+    }
+  }
+
+  setInteractive(interactive: boolean): void {
+    this.interactive = interactive;
+    for (const host of this.hosts.values()) {
+      host.setInteractive(interactive);
+    }
+  }
+
+  destroy(): void {
+    this.enabled = false;
+    for (const host of this.hosts.values()) {
+      host.destroy();
+    }
+    this.hosts.clear();
   }
 }

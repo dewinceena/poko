@@ -8,7 +8,7 @@
 Turn any photo of your pet, favorite character, or doodle into a **living 2D puppet**, **AI motion loop**, or **real-time 3D toy** that lives right on top of your screen — click-through, ultra-light, and 100% open source.
 
 <p>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3D8B68?style=for-the-badge" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-3D8B68?style=for-the-badge" alt="GPL-3.0-or-later License" /></a>
   <img src="https://img.shields.io/badge/Linux-Omarchy%20%7C%20Wayland%20%7C%20X11-E85D3F?style=for-the-badge&logo=linux&logoColor=white" alt="Linux and Omarchy Ready" />
   <img src="https://img.shields.io/badge/Windows-10%20%26%2011-2E66B8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 and 11 Ready" />
   <img src="https://img.shields.io/badge/Install-Zero%20%2F%20Portable-D8941A?style=for-the-badge" alt="Zero-Install Portable" />
@@ -267,7 +267,7 @@ Read the complete **[Poko User Manual & Platform Handbook → `docs/GUIDE.md`](d
 
 Contributions, new starter 3D toys, compositor window rules, and bug reports are super welcome! Check out **[CONTRIBUTING.md](CONTRIBUTING.md)** to get started.
 
-Released under the **[MIT License](LICENSE)** — free & open source forever.
+Released under the **[GNU General Public License v3.0 or later](LICENSE)** — free & open source forever.
 
 <div align="center">
   <br />

@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { BehaviorMode, ProceduralMood, ProceduralPetId } from '../../shared/types';
 import { createProceduralPet, type ProceduralPetRig } from './proceduralPets';
+import {
+  disposeObjectTree,
+  getSharedShadowTexture,
+  renderSceneToCanvas,
+  subscribeThreeFrame,
+} from './sharedThreeRenderer';
 
 interface ThreeCompanionCanvasProps {
   assetUrl: string;
@@ -36,6 +42,7 @@ export function ThreeCompanionCanvas({
   onClipsLoaded,
 }: ThreeCompanionCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const stateRef = useRef({
@@ -55,6 +62,8 @@ export function ThreeCompanionCanvas({
     startPitch: 0,
   });
 
+  const renderOnceRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     stateRef.current.behavior = behavior;
     stateRef.current.mood = mood;
@@ -64,42 +73,24 @@ export function ThreeCompanionCanvas({
       stateRef.current.lastPulse = petPulse;
       stateRef.current.pulseTimer = 0.7;
     }
+    renderOnceRef.current?.();
   }, [behavior, mood, energy, selectedClip, petPulse]);
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    const canvas = canvasRef.current;
+    if (!el || !canvas) return;
 
     setLoadError(null);
-    const width = Math.max(80, el.clientWidth || 220);
-    const height = Math.max(80, el.clientHeight || 220);
-
-    const renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: !lowPowerMode,
-      stencil: false,
-      premultipliedAlpha: true,
-      powerPreference: 'low-power',
-    });
-    renderer.setPixelRatio(lowPowerMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(width, height);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.setClearColor(0x000000, 0);
-
-    el.innerHTML = '';
-    el.appendChild(renderer.domElement);
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
+    let cssW = Math.max(80, el.clientWidth || 220);
+    let cssH = Math.max(80, el.clientHeight || 220);
+    const dpr = lowPowerMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
+    const camera = new THREE.PerspectiveCamera(34, cssW / cssH, 0.1, 40);
     camera.position.set(0, 1.05, 3.85);
     camera.lookAt(0, 0.68, 0);
 
-    // Warm tactile studio 3-point lighting
     const hemi = new THREE.HemisphereLight('#FFF8EE', '#B8A896', 1.45);
     scene.add(hemi);
 
@@ -111,24 +102,10 @@ export function ThreeCompanionCanvas({
     rim.position.set(-3.0, 2.4, -2.6);
     scene.add(rim);
 
-    // Soft grounded shadow disc
-    const shadowCanvas = document.createElement('canvas');
-    shadowCanvas.width = 128;
-    shadowCanvas.height = 128;
-    const sctx = shadowCanvas.getContext('2d');
-    if (sctx) {
-      const grad = sctx.createRadialGradient(64, 64, 6, 64, 64, 58);
-      grad.addColorStop(0, 'rgba(31, 28, 24, 0.28)');
-      grad.addColorStop(0.55, 'rgba(31, 28, 24, 0.12)');
-      grad.addColorStop(1, 'rgba(31, 28, 24, 0)');
-      sctx.fillStyle = grad;
-      sctx.fillRect(0, 0, 128, 128);
-    }
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-    const shadowMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.7, 1.7),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
-    );
+    const shadowTex = getSharedShadowTexture();
+    const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7);
+    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
+    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
     shadowMesh.rotation.x = -Math.PI / 2;
     shadowMesh.position.y = 0.01;
     scene.add(shadowMesh);
@@ -154,7 +131,10 @@ export function ThreeCompanionCanvas({
       loader.load(
         assetUrl,
         (gltf) => {
-          if (disposed) return;
+          if (disposed) {
+            disposeObjectTree(gltf.scene);
+            return;
+          }
           const model = gltf.scene;
           const box = new THREE.Box3().setFromObject(model);
           const size = new THREE.Vector3();
@@ -192,6 +172,7 @@ export function ThreeCompanionCanvas({
           } else {
             onClipsLoaded?.([]);
           }
+          renderOnceRef.current?.();
         },
         undefined,
         () => {
@@ -204,36 +185,28 @@ export function ThreeCompanionCanvas({
 
     const resizeObserver = new ResizeObserver(() => {
       if (disposed || !containerRef.current) return;
-      const w = Math.max(80, containerRef.current.clientWidth || 220);
-      const h = Math.max(80, containerRef.current.clientHeight || 220);
-      camera.aspect = w / h;
+      cssW = Math.max(80, containerRef.current.clientWidth || 220);
+      cssH = Math.max(80, containerRef.current.clientHeight || 220);
+      camera.aspect = cssW / cssH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderOnceRef.current?.();
     });
     resizeObserver.observe(el);
 
-    const targetFps = maxFps ?? (lowPowerMode ? 24 : 30);
-    const minFrameMs = 1000 / Math.max(10, targetFps);
+    const targetFps = maxFps ?? (lowPowerMode ? 20 : 30);
     const clock = new THREE.Clock();
-    let rafId = 0;
-    let lastRenderMs = 0;
-    let isPaused = document.hidden;
+    const isOverlay = document.body.classList.contains('overlay-body');
+    let unsubscribeRaf: (() => void) | null = null;
+    let isPaused = !isOverlay && (document.hidden || !document.hasFocus());
 
-    const animate = (nowMs = 0) => {
-      if (disposed || isPaused) return;
-      rafId = requestAnimationFrame(animate);
-
-      if (lastRenderMs !== 0 && nowMs - lastRenderMs < minFrameMs) {
-        return;
-      }
-      lastRenderMs = nowMs;
+    const drawFrame = () => {
+      if (disposed) return;
 
       const dt = Math.min(clock.getDelta(), 0.1);
       const t = clock.elapsedTime;
       const s = stateRef.current;
       const spd = 0.7 + s.energy * 0.75;
 
-      // Switch skeletal clip if user selected a new one
       if (mixer && actions.size > 0 && s.selectedClip && s.selectedClip !== activeClipName) {
         const nextAction = actions.get(s.selectedClip);
         if (nextAction) {
@@ -245,7 +218,6 @@ export function ThreeCompanionCanvas({
       }
       if (mixer) mixer.update(dt * Math.max(0.5, s.energy));
 
-      // Click-to-pet joyful hop boost
       let extraHop = 0;
       let extraSpin = 0;
       if (s.pulseTimer > 0) {
@@ -255,7 +227,6 @@ export function ThreeCompanionCanvas({
         extraSpin = p * Math.PI * 2;
       }
 
-      // Base breathing & mood animation (Procedural 3D Life Engine)
       const effectiveMood = s.mood;
       const breath = Math.sin(t * 2.4 * spd) * 0.032;
       let hopY = Math.max(0, Math.sin(t * 4.2 * spd)) * (effectiveMood === 'happy' ? 0.14 : 0.04);
@@ -295,11 +266,9 @@ export function ThreeCompanionCanvas({
       modelPivot.rotation.z = roll;
       modelPivot.scale.set(1 - breath * 0.45, 1 + breath, 1 - breath * 0.45);
 
-      // Shadow subtly shrinks as pet hops
       const sFactor = Math.max(0.65, 1 - (hopY + extraHop) * 0.65);
       shadowMesh.scale.set(sFactor, sFactor, 1);
 
-      // Extra articulated rig charm for procedural starter pets
       if (rig) {
         if (rig.tail) {
           rig.tail.rotation.z = Math.sin(t * (effectiveMood === 'happy' ? 10 : 4.2) * spd) * 0.34;
@@ -309,7 +278,6 @@ export function ThreeCompanionCanvas({
           rig.leftEar.rotation.z = -0.32 + wiggle;
           rig.rightEar.rotation.z = 0.32 - wiggle;
         }
-        // Subtle head tilt / gaze
         rig.head.rotation.y = THREE.MathUtils.lerp(
           rig.head.rotation.y,
           pointerRef && s.behavior === 'cursor_buddy'
@@ -319,7 +287,6 @@ export function ThreeCompanionCanvas({
         );
         rig.head.rotation.z = effectiveMood === 'curious' ? 0.16 : Math.sin(t * 1.1) * 0.04;
 
-        // Blink every ~3.4 seconds
         const blinkPhase = (t * 0.95) % 3.4;
         const isBlink = blinkPhase > 3.24 || effectiveMood === 'sleepy';
         for (const eye of rig.eyes) {
@@ -327,48 +294,71 @@ export function ThreeCompanionCanvas({
         }
       }
 
-      renderer.render(scene, camera);
+      renderSceneToCanvas(scene, camera, canvas, cssW * dpr, cssH * dpr, lowPowerMode);
     };
 
-    const handleVisibilityChange = () => {
-      if (disposed) return;
-      if (document.hidden) {
-        isPaused = true;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      } else if (isPaused) {
-        isPaused = false;
-        clock.getDelta();
-        lastRenderMs = 0;
-        rafId = requestAnimationFrame(animate);
+    renderOnceRef.current = drawFrame;
+    drawFrame();
+
+    const startLoop = () => {
+      if (disposed || isPaused || unsubscribeRaf) return;
+      clock.getDelta();
+      unsubscribeRaf = subscribeThreeFrame(targetFps, () => {
+        if (!disposed && !isPaused) {
+          drawFrame();
+        }
+      });
+    };
+
+    const stopLoop = () => {
+      if (unsubscribeRaf) {
+        unsubscribeRaf();
+        unsubscribeRaf = null;
       }
     };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const syncPauseState = () => {
+      if (disposed || isOverlay) return;
+      const shouldPause = document.hidden || !document.hasFocus();
+      if (shouldPause && !isPaused) {
+        isPaused = true;
+        stopLoop();
+      } else if (!shouldPause && isPaused) {
+        isPaused = false;
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPauseState);
+    if (!isOverlay) {
+      window.addEventListener('focus', syncPauseState);
+      window.addEventListener('blur', syncPauseState);
+    }
 
     if (!isPaused) {
-      rafId = requestAnimationFrame(animate);
+      startLoop();
     }
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      renderOnceRef.current = null;
+      stopLoop();
+      document.removeEventListener('visibilitychange', syncPauseState);
+      if (!isOverlay) {
+        window.removeEventListener('focus', syncPauseState);
+        window.removeEventListener('blur', syncPauseState);
+      }
       resizeObserver.disconnect();
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer = null;
+      }
       if (rig) rig.dispose();
       if (loadedRoot) {
-        loadedRoot.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose();
-            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-            else obj.material.dispose();
-          }
-        });
+        disposeObjectTree(loadedRoot);
       }
-      shadowTex.dispose();
-      shadowMesh.geometry.dispose();
-      (shadowMesh.material as THREE.Material).dispose();
-      renderer.dispose();
-      el.innerHTML = '';
+      shadowGeo.dispose();
+      shadowMat.dispose();
     };
   }, [assetUrl, proceduralId, lowPowerMode, maxFps]);
 
@@ -396,13 +386,14 @@ export function ThreeCompanionCanvas({
 
   return (
     <div
+      ref={containerRef}
       className={`relative w-full h-full select-none ${orbitInteractive ? 'cursor-grab active:cursor-grabbing' : ''} ${className}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
     >
-      <div ref={containerRef} className="w-full h-full" />
+      <canvas ref={canvasRef} className="w-full h-full block" />
       {loadError && (
         <div className="absolute inset-0 flex items-center justify-center text-xs font-medium px-3 text-center rounded-xl bg-[var(--bg-sunken)] text-[var(--ink-secondary)]">
           {loadError}

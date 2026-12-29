@@ -21,11 +21,30 @@
 #endif
 
 #define POKO_MAX_RECTS 64
+#define POKO_MAX_OUTPUTS 16
+#define POKO_IN_BUF_INIT 16384
+#define POKO_IN_BUF_MAX (256 * 1024)
 #ifndef BTN_LEFT
 #define BTN_LEFT 0x110
 #define BTN_RIGHT 0x111
 #define BTN_MIDDLE 0x112
 #endif
+
+struct poko_state;
+
+struct poko_buf_tag {
+    struct poko_state *state;
+    int slot;
+};
+
+struct poko_output_entry {
+    struct wl_output *output;
+    uint32_t global_name;
+    int32_t x;
+    int32_t y;
+    bool has_geom;
+    char name[64];
+};
 
 struct poko_state {
     struct wl_display *display;
@@ -40,11 +59,19 @@ struct poko_state {
     struct wl_region *input_region;
     struct zwlr_layer_surface_v1 *layer_surface;
 
+    struct poko_output_entry outputs[POKO_MAX_OUTPUTS];
+    int output_count;
+    const char *want_output_name;
+    bool want_output_pos;
+    int want_output_x;
+    int want_output_y;
+
     struct wl_seat *seat;
     struct wl_pointer *pointer;
     uint32_t pointer_enter_serial;
     bool pointer_inside;
     int buttons_down;
+    bool input_grab_active;
 #ifdef POKO_HAVE_CURSOR_SHAPE
     struct wp_cursor_shape_manager_v1 *cursor_shape_manager;
     struct wp_cursor_shape_device_v1 *cursor_shape_device;
@@ -53,14 +80,20 @@ struct poko_state {
     int shm_fd;
     void *shm_map;
     size_t shm_size;
+    size_t frame_bytes;
+    bool has_staging;
     struct wl_shm_pool *shm_pool;
     struct wl_buffer *buffers[2];
+    bool buf_busy[2];
+    struct poko_buf_tag buf_tags[2];
     int buf_w;
     int buf_h;
     int buf_stride;
 
     uint32_t configured_w;
     uint32_t configured_h;
+    bool configured;
+    bool mapped;
     bool running;
     struct wl_callback *frame_cb;
 };
@@ -78,6 +111,7 @@ static void destroy_shm_buffers(struct poko_state *s) {
             wl_buffer_destroy(s->buffers[i]);
             s->buffers[i] = NULL;
         }
+        s->buf_busy[i] = false;
     }
     if (s->shm_pool) {
         wl_shm_pool_destroy(s->shm_pool);
@@ -92,14 +126,19 @@ static void destroy_shm_buffers(struct poko_state *s) {
         s->shm_fd = -1;
     }
     s->shm_size = 0;
+    s->frame_bytes = 0;
+    s->has_staging = false;
     s->buf_w = 0;
     s->buf_h = 0;
     s->buf_stride = 0;
 }
 
-static void apply_empty_input_region(struct poko_state *s) {
+static void apply_input_region(struct poko_state *s) {
     if (!s->surface) return;
-    if (s->input_region) {
+    if (s->input_grab_active) {
+        /* Expand input region to full surface during an active drag so fast pointer motion never drops it. */
+        wl_surface_set_input_region(s->surface, NULL);
+    } else if (s->input_region) {
         wl_surface_set_input_region(s->surface, s->input_region);
     } else if (s->empty_region) {
         wl_surface_set_input_region(s->surface, s->empty_region);
@@ -130,9 +169,13 @@ static void set_input_rects(struct poko_state *s, const char *rects) {
         p = semi + 1;
     }
 
-    apply_empty_input_region(s);
-    wl_surface_commit(s->surface);
-    wl_display_flush(s->display);
+    if (!s->input_grab_active) {
+        apply_input_region(s);
+        if (s->mapped) {
+            wl_surface_commit(s->surface);
+            wl_display_flush(s->display);
+        }
+    }
 }
 
 static void set_cursor_shape(struct poko_state *s) {
@@ -177,10 +220,17 @@ static void pointer_leave(void *data, struct wl_pointer *ptr, uint32_t serial,
     (void)surface;
     struct poko_state *s = (struct poko_state *)data;
     s->pointer_inside = false;
+    bool had_grab = s->input_grab_active;
+    s->input_grab_active = false;
     if (s->buttons_down > 0) {
         s->buttons_down = 0;
         printf("{\"type\":\"pointer\",\"ev\":\"up\",\"button\":\"left\",\"x\":%.2f,\"y\":%.2f}\n",
                wl_fixed_to_double(g_last_x), wl_fixed_to_double(g_last_y));
+    }
+    if (had_grab && s->surface && s->mapped) {
+        apply_input_region(s);
+        wl_surface_commit(s->surface);
+        wl_display_flush(s->display);
     }
     emit_pointer("leave", g_last_x, g_last_y);
 }
@@ -203,11 +253,27 @@ static void pointer_button(void *data, struct wl_pointer *ptr, uint32_t serial,
     struct poko_state *s = (struct poko_state *)data;
     const char *name = button == BTN_RIGHT ? "right" : button == BTN_MIDDLE ? "middle" : "left";
     bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
+    bool prev_grab = s->input_grab_active;
+
     if (pressed) {
+        int prev_buttons = s->buttons_down;
         s->buttons_down++;
+        if (button == BTN_LEFT && prev_buttons == 0) {
+            s->input_grab_active = true;
+        }
     } else if (s->buttons_down > 0) {
         s->buttons_down--;
+        if (s->buttons_down == 0) {
+            s->input_grab_active = false;
+        }
     }
+
+    if (s->input_grab_active != prev_grab && s->surface && s->mapped) {
+        apply_input_region(s);
+        wl_surface_commit(s->surface);
+        wl_display_flush(s->display);
+    }
+
     set_cursor_shape(s);
     printf("{\"type\":\"pointer\",\"ev\":\"%s\",\"button\":\"%s\",\"x\":%.2f,\"y\":%.2f}\n",
            pressed ? "down" : "up", name, wl_fixed_to_double(g_last_x), wl_fixed_to_double(g_last_y));
@@ -276,29 +342,122 @@ static const struct wl_seat_listener seat_listener = {
     .name = seat_name,
 };
 
+static void output_geometry(void *data, struct wl_output *wl_output,
+                            int32_t x, int32_t y,
+                            int32_t physical_width, int32_t physical_height,
+                            int32_t subpixel,
+                            const char *make, const char *model,
+                            int32_t transform) {
+    (void)wl_output; (void)physical_width; (void)physical_height;
+    (void)subpixel; (void)make; (void)model; (void)transform;
+    struct poko_output_entry *entry = (struct poko_output_entry *)data;
+    entry->x = x;
+    entry->y = y;
+    entry->has_geom = true;
+}
+
+static void output_mode(void *data, struct wl_output *wl_output,
+                        uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
+    (void)data; (void)wl_output; (void)flags; (void)width; (void)height; (void)refresh;
+}
+
+static void output_done(void *data, struct wl_output *wl_output) {
+    (void)data; (void)wl_output;
+}
+
+static void output_scale(void *data, struct wl_output *wl_output, int32_t factor) {
+    (void)data; (void)wl_output; (void)factor;
+}
+
+static void output_name(void *data, struct wl_output *wl_output, const char *name) {
+    (void)wl_output;
+    struct poko_output_entry *entry = (struct poko_output_entry *)data;
+    if (name) {
+        strncpy(entry->name, name, sizeof(entry->name) - 1);
+        entry->name[sizeof(entry->name) - 1] = '\0';
+    }
+}
+
+static void output_description(void *data, struct wl_output *wl_output, const char *desc) {
+    (void)data; (void)wl_output; (void)desc;
+}
+
+static const struct wl_output_listener output_listener = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+    .done = output_done,
+    .scale = output_scale,
+    .name = output_name,
+    .description = output_description,
+};
+
+static struct wl_output *select_target_output(struct poko_state *s) {
+    if (s->want_output_name && s->want_output_name[0] != '\0') {
+        for (int i = 0; i < s->output_count; i++) {
+            if (s->outputs[i].name[0] != '\0' &&
+                strcmp(s->outputs[i].name, s->want_output_name) == 0) {
+                return s->outputs[i].output;
+            }
+        }
+    }
+    if (s->want_output_pos) {
+        for (int i = 0; i < s->output_count; i++) {
+            if (s->outputs[i].has_geom &&
+                s->outputs[i].x == s->want_output_x &&
+                s->outputs[i].y == s->want_output_y) {
+                return s->outputs[i].output;
+            }
+        }
+    }
+    return NULL;
+}
+
+static void buffer_release(void *data, struct wl_buffer *buffer) {
+    (void)buffer;
+    struct poko_buf_tag *tag = (struct poko_buf_tag *)data;
+    if (!tag || !tag->state) return;
+    tag->state->buf_busy[tag->slot] = false;
+    printf("{\"type\":\"release\",\"slot\":%d}\n", tag->slot);
+    fflush(stdout);
+}
+
+static const struct wl_buffer_listener buffer_listener = {
+    .release = buffer_release,
+};
+
 static bool init_shm_from_path(struct poko_state *s, const char *path, int w, int h, int stride) {
     if (!path || w <= 0 || h <= 0 || stride < w * 4) return false;
     destroy_shm_buffers(s);
 
     size_t frame_bytes = (size_t)stride * (size_t)h;
-    size_t total_bytes = frame_bytes * 2;
+    size_t pool_bytes = frame_bytes * 2;
+    size_t staging_bytes = frame_bytes * 3;
 
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDWR);
     if (fd < 0) {
         fprintf(stderr, "poko-layer-overlay: failed to open shm file '%s': %s\n", path, strerror(errno));
         return false;
     }
 
     struct stat st;
-    if (fstat(fd, &st) < 0 || (size_t)st.st_size < total_bytes) {
+    if (fstat(fd, &st) < 0 || (size_t)st.st_size < pool_bytes) {
         fprintf(stderr, "poko-layer-overlay: shm file too small (%lld < %zu)\n",
-                (long long)(st.st_size), total_bytes);
+                (long long)(st.st_size), pool_bytes);
         close(fd);
         return false;
     }
 
-    struct wl_shm_pool *pool = wl_shm_create_pool(s->shm, fd, (int32_t)total_bytes);
+    size_t map_bytes = (size_t)st.st_size;
+    void *mapped = mmap(NULL, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mapped == MAP_FAILED) {
+        fprintf(stderr, "poko-layer-overlay: mmap failed: %s\n", strerror(errno));
+        close(fd);
+        return false;
+    }
+
+    struct wl_shm_pool *pool = wl_shm_create_pool(s->shm, fd, (int32_t)pool_bytes);
     if (!pool) {
+        munmap(mapped, map_bytes);
         close(fd);
         return false;
     }
@@ -309,15 +468,28 @@ static bool init_shm_from_path(struct poko_state *s, const char *path, int w, in
         if (b0) wl_buffer_destroy(b0);
         if (b1) wl_buffer_destroy(b1);
         wl_shm_pool_destroy(pool);
+        munmap(mapped, map_bytes);
         close(fd);
         return false;
     }
 
+    s->buf_tags[0].state = s;
+    s->buf_tags[0].slot = 0;
+    s->buf_tags[1].state = s;
+    s->buf_tags[1].slot = 1;
+    wl_buffer_add_listener(b0, &buffer_listener, &s->buf_tags[0]);
+    wl_buffer_add_listener(b1, &buffer_listener, &s->buf_tags[1]);
+
     s->shm_fd = fd;
-    s->shm_size = total_bytes;
+    s->shm_map = mapped;
+    s->shm_size = map_bytes;
+    s->frame_bytes = frame_bytes;
+    s->has_staging = map_bytes >= staging_bytes;
     s->shm_pool = pool;
     s->buffers[0] = b0;
     s->buffers[1] = b1;
+    s->buf_busy[0] = false;
+    s->buf_busy[1] = false;
     s->buf_w = w;
     s->buf_h = h;
     s->buf_stride = stride;
@@ -328,6 +500,8 @@ static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls
                                     uint32_t serial, uint32_t width, uint32_t height) {
     struct poko_state *s = (struct poko_state *)data;
     zwlr_layer_surface_v1_ack_configure(ls, serial);
+    bool changed = !s->configured || s->configured_w != width || s->configured_h != height;
+    s->configured = true;
     s->configured_w = width;
     s->configured_h = height;
 
@@ -335,12 +509,16 @@ static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls
         wp_viewport_set_destination(s->viewport, (int32_t)width, (int32_t)height);
     }
 
-    apply_empty_input_region(s);
-    wl_surface_commit(s->surface);
+    apply_input_region(s);
+    if (s->mapped && changed) {
+        wl_surface_commit(s->surface);
+    }
     wl_display_flush(s->display);
 
-    printf("{\"type\":\"configured\",\"width\":%u,\"height\":%u}\n", width, height);
-    fflush(stdout);
+    if (changed) {
+        printf("{\"type\":\"configured\",\"width\":%u,\"height\":%u}\n", width, height);
+        fflush(stdout);
+    }
 }
 
 static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *ls) {
@@ -373,6 +551,13 @@ static void registry_global(void *data, struct wl_registry *reg,
         uint32_t v = version >= 5 ? 5 : version;
         s->seat = wl_registry_bind(reg, name, &wl_seat_interface, v);
         wl_seat_add_listener(s->seat, &seat_listener, s);
+    } else if (strcmp(iface, wl_output_interface.name) == 0 && s->output_count < POKO_MAX_OUTPUTS) {
+        uint32_t v = version >= 4 ? 4 : version;
+        struct poko_output_entry *entry = &s->outputs[s->output_count++];
+        memset(entry, 0, sizeof(*entry));
+        entry->global_name = name;
+        entry->output = wl_registry_bind(reg, name, &wl_output_interface, v);
+        wl_output_add_listener(entry->output, &output_listener, entry);
     }
 #ifdef POKO_HAVE_CURSOR_SHAPE
     else if (strcmp(iface, wp_cursor_shape_manager_v1_interface.name) == 0) {
@@ -437,6 +622,26 @@ static bool json_get_int(const char *line, const char *key, int *out) {
     return true;
 }
 
+static void commit_frame_slot(struct poko_state *s, int slot, int dx, int dy, int dw, int dh) {
+    s->buf_busy[slot] = true;
+    wl_surface_attach(s->surface, s->buffers[slot], 0, 0);
+    if (s->viewport && s->configured_w > 0 && s->configured_h > 0) {
+        wp_viewport_set_destination(s->viewport, (int32_t)s->configured_w, (int32_t)s->configured_h);
+    }
+    apply_input_region(s);
+    if (wl_surface_get_version(s->surface) >= 4) {
+        wl_surface_damage_buffer(s->surface, dx, dy, dw, dh);
+    } else {
+        wl_surface_damage(s->surface, dx, dy, dw, dh);
+    }
+    if (s->frame_cb) wl_callback_destroy(s->frame_cb);
+    s->frame_cb = wl_surface_frame(s->surface);
+    wl_callback_add_listener(s->frame_cb, &frame_listener, s);
+    s->mapped = true;
+    wl_surface_commit(s->surface);
+    wl_display_flush(s->display);
+}
+
 static void handle_command(struct poko_state *s, const char *line) {
     char op[32];
     if (!json_get_string(line, "op", op, sizeof(op))) return;
@@ -451,36 +656,166 @@ static void handle_command(struct poko_state *s, const char *line) {
             init_shm_from_path(s, path, w, h, stride);
         }
     } else if (strcmp(op, "frame") == 0) {
-        int slot = 0, dx = 0, dy = 0, dw = s->buf_w, dh = s->buf_h;
+        int slot = 0, dx = 0, dy = 0, dw = s->buf_w, dh = s->buf_h, staged = 0;
         if (!json_get_int(line, "slot", &slot)) slot = 0;
         if (slot < 0 || slot > 1 || !s->buffers[slot]) return;
         json_get_int(line, "dx", &dx);
         json_get_int(line, "dy", &dy);
         if (!json_get_int(line, "dw", &dw) || dw <= 0) dw = s->buf_w;
         if (!json_get_int(line, "dh", &dh) || dh <= 0) dh = s->buf_h;
+        json_get_int(line, "staged", &staged);
 
-        wl_surface_attach(s->surface, s->buffers[slot], 0, 0);
-        if (s->viewport && s->configured_w > 0 && s->configured_h > 0) {
-            wp_viewport_set_destination(s->viewport, (int32_t)s->configured_w, (int32_t)s->configured_h);
-        }
-        apply_empty_input_region(s);
         if (dx < 0) dx = 0;
         if (dy < 0) dy = 0;
+        if (dx >= s->buf_w) dx = s->buf_w - 1;
+        if (dy >= s->buf_h) dy = s->buf_h - 1;
         if (dx + dw > s->buf_w) dw = s->buf_w - dx;
         if (dy + dh > s->buf_h) dh = s->buf_h - dy;
-        if (wl_surface_get_version(s->surface) >= 4) {
-            wl_surface_damage_buffer(s->surface, dx, dy, dw, dh);
-        } else {
-            wl_surface_damage(s->surface, dx, dy, dw, dh);
+        if (dw <= 0 || dh <= 0) return;
+
+        if (staged == 1 && s->has_staging && s->shm_map) {
+            const uint8_t *src = (const uint8_t *)s->shm_map + s->frame_bytes * 2;
+            uint8_t *dst = (uint8_t *)s->shm_map + (size_t)slot * s->frame_bytes;
+            size_t row_bytes = (size_t)dw * 4;
+            if (dx == 0 && dw == s->buf_w) {
+                memcpy(dst + (size_t)dy * (size_t)s->buf_stride, src, row_bytes * (size_t)dh);
+            } else {
+                for (int row = 0; row < dh; row++) {
+                    memcpy(
+                        dst + (size_t)(dy + row) * (size_t)s->buf_stride + (size_t)dx * 4,
+                        src + (size_t)row * row_bytes,
+                        row_bytes
+                    );
+                }
+            }
         }
-        if (s->frame_cb) wl_callback_destroy(s->frame_cb);
-        s->frame_cb = wl_surface_frame(s->surface);
-        wl_callback_add_listener(s->frame_cb, &frame_listener, s);
-        wl_surface_commit(s->surface);
-        wl_display_flush(s->display);
+
+        commit_frame_slot(s, slot, dx, dy, dw, dh);
+    } else if (strcmp(op, "frame_rects") == 0) {
+        int slot = 0;
+        if (!json_get_int(line, "slot", &slot)) slot = 0;
+        if (slot < 0 || slot > 1 || !s->buffers[slot] || !s->has_staging || !s->shm_map) return;
+
+        struct { int x, y, w, h; } damage[POKO_MAX_RECTS * 2];
+        int damage_count = 0;
+        const uint8_t *src_base = (const uint8_t *)s->shm_map + s->frame_bytes * 2;
+        uint8_t *dst = (uint8_t *)s->shm_map + (size_t)slot * s->frame_bytes;
+
+        char clear_rects[4096];
+        if (json_get_string(line, "clear", clear_rects, sizeof(clear_rects)) && clear_rects[0] != '\0') {
+            const char *cp = clear_rects;
+            while (cp && *cp && damage_count < POKO_MAX_RECTS) {
+                int cx = 0, cy = 0, cw = 0, ch = 0;
+                if (sscanf(cp, "%d,%d,%d,%d", &cx, &cy, &cw, &ch) == 4) {
+                    if (cx < 0) cx = 0;
+                    if (cy < 0) cy = 0;
+                    if (cx < s->buf_w && cy < s->buf_h) {
+                        if (cx + cw > s->buf_w) cw = s->buf_w - cx;
+                        if (cy + ch > s->buf_h) ch = s->buf_h - cy;
+                        if (cw > 0 && ch > 0) {
+                            size_t clear_row_bytes = (size_t)cw * 4;
+                            if (cx == 0 && cw == s->buf_w) {
+                                memset(dst + (size_t)cy * (size_t)s->buf_stride, 0, clear_row_bytes * (size_t)ch);
+                            } else {
+                                for (int row = 0; row < ch; row++) {
+                                    memset(
+                                        dst + (size_t)(cy + row) * (size_t)s->buf_stride + (size_t)cx * 4,
+                                        0,
+                                        clear_row_bytes
+                                    );
+                                }
+                            }
+                            damage[damage_count].x = cx;
+                            damage[damage_count].y = cy;
+                            damage[damage_count].w = cw;
+                            damage[damage_count].h = ch;
+                            damage_count++;
+                        }
+                    }
+                }
+                const char *semi = strchr(cp, ';');
+                if (!semi) break;
+                cp = semi + 1;
+            }
+        }
+
+        char rects[4096];
+        size_t src_offset = 0;
+        if (json_get_string(line, "rects", rects, sizeof(rects)) && rects[0] != '\0') {
+            int blit_count = 0;
+            const char *p = rects;
+            while (p && *p && blit_count < POKO_MAX_RECTS && damage_count < POKO_MAX_RECTS * 2) {
+                int dx = 0, dy = 0, dw = 0, dh = 0;
+                if (sscanf(p, "%d,%d,%d,%d", &dx, &dy, &dw, &dh) == 4) {
+                    if (dx < 0) dx = 0;
+                    if (dy < 0) dy = 0;
+                    if (dx < s->buf_w && dy < s->buf_h) {
+                        if (dx + dw > s->buf_w) dw = s->buf_w - dx;
+                        if (dy + dh > s->buf_h) dh = s->buf_h - dy;
+                        if (dw > 0 && dh > 0) {
+                            size_t row_bytes = (size_t)dw * 4;
+                            size_t rect_bytes = row_bytes * (size_t)dh;
+                            if (src_offset + rect_bytes > s->frame_bytes) break;
+                            const uint8_t *src = src_base + src_offset;
+                            if (dx == 0 && dw == s->buf_w) {
+                                memcpy(dst + (size_t)dy * (size_t)s->buf_stride, src, rect_bytes);
+                            } else {
+                                for (int row = 0; row < dh; row++) {
+                                    memcpy(
+                                        dst + (size_t)(dy + row) * (size_t)s->buf_stride + (size_t)dx * 4,
+                                        src + (size_t)row * row_bytes,
+                                        row_bytes
+                                    );
+                                }
+                            }
+                            src_offset += rect_bytes;
+                            damage[damage_count].x = dx;
+                            damage[damage_count].y = dy;
+                            damage[damage_count].w = dw;
+                            damage[damage_count].h = dh;
+                            damage_count++;
+                            blit_count++;
+                        }
+                    }
+                }
+                const char *semi = strchr(p, ';');
+                if (!semi) break;
+                p = semi + 1;
+            }
+        }
+
+        if (damage_count > 0) {
+            s->buf_busy[slot] = true;
+            wl_surface_attach(s->surface, s->buffers[slot], 0, 0);
+            if (s->viewport && s->configured_w > 0 && s->configured_h > 0) {
+                wp_viewport_set_destination(s->viewport, (int32_t)s->configured_w, (int32_t)s->configured_h);
+            }
+            apply_input_region(s);
+            bool use_damage_buffer = wl_surface_get_version(s->surface) >= 4;
+            for (int i = 0; i < damage_count; i++) {
+                if (use_damage_buffer) {
+                    wl_surface_damage_buffer(s->surface, damage[i].x, damage[i].y, damage[i].w, damage[i].h);
+                } else {
+                    wl_surface_damage(s->surface, damage[i].x, damage[i].y, damage[i].w, damage[i].h);
+                }
+            }
+            if (s->frame_cb) wl_callback_destroy(s->frame_cb);
+            s->frame_cb = wl_surface_frame(s->surface);
+            wl_callback_add_listener(s->frame_cb, &frame_listener, s);
+            s->mapped = true;
+            wl_surface_commit(s->surface);
+            wl_display_flush(s->display);
+        }
+    } else if (strcmp(op, "zero") == 0) {
+        int slot = 0;
+        if (!json_get_int(line, "slot", &slot)) slot = 0;
+        if (slot < 0 || slot > 1 || !s->buffers[slot] || !s->shm_map) return;
+        memset(s->shm_map, 0, s->frame_bytes * 2);
+        commit_frame_slot(s, slot, 0, 0, s->buf_w, s->buf_h);
     } else if (strcmp(op, "clear") == 0) {
         wl_surface_attach(s->surface, NULL, 0, 0);
-        apply_empty_input_region(s);
+        apply_input_region(s);
+        s->mapped = false;
         wl_surface_commit(s->surface);
         wl_display_flush(s->display);
     } else if (strcmp(op, "input") == 0) {
@@ -492,7 +827,7 @@ static void handle_command(struct poko_state *s, const char *line) {
     }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     prctl(PR_SET_PDEATHSIG, SIGTERM);
     signal(SIGTERM, handle_sig);
     signal(SIGINT, handle_sig);
@@ -503,6 +838,18 @@ int main(void) {
     s.shm_fd = -1;
     s.running = true;
 
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--output-name") == 0 && i + 1 < argc) {
+            s.want_output_name = argv[++i];
+        } else if (strcmp(argv[i], "--output-x") == 0 && i + 1 < argc) {
+            s.want_output_x = atoi(argv[++i]);
+            s.want_output_pos = true;
+        } else if (strcmp(argv[i], "--output-y") == 0 && i + 1 < argc) {
+            s.want_output_y = atoi(argv[++i]);
+            s.want_output_pos = true;
+        }
+    }
+
     s.display = wl_display_connect(NULL);
     if (!s.display) {
         fprintf(stderr, "poko-layer-overlay: cannot connect to Wayland display\n");
@@ -512,12 +859,15 @@ int main(void) {
     s.registry = wl_display_get_registry(s.display);
     wl_registry_add_listener(s.registry, &registry_listener, &s);
     wl_display_roundtrip(s.display);
-    /* Second roundtrip delivers wl_seat capabilities (and creates the pointer). */
+    /* Second roundtrip delivers wl_seat capabilities and wl_output geometry/names. */
     wl_display_roundtrip(s.display);
 
     if (!s.layer_shell) {
         printf("{\"type\":\"unsupported\"}\n");
         fflush(stdout);
+        for (int i = 0; i < s.output_count; i++) {
+            if (s.outputs[i].output) wl_output_destroy(s.outputs[i].output);
+        }
         if (s.viewporter) wp_viewporter_destroy(s.viewporter);
         if (s.shm) wl_shm_destroy(s.shm);
         if (s.compositor) wl_compositor_destroy(s.compositor);
@@ -533,16 +883,18 @@ int main(void) {
 
     s.surface = wl_compositor_create_surface(s.compositor);
     s.empty_region = wl_compositor_create_region(s.compositor);
-    apply_empty_input_region(&s);
+    apply_input_region(&s);
 
     if (s.viewporter) {
         s.viewport = wp_viewporter_get_viewport(s.viewporter, s.surface);
     }
 
+    struct wl_output *target_output = select_target_output(&s);
+
     s.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
         s.layer_shell,
         s.surface,
-        NULL,
+        target_output,
         ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
         "poko-overlay"
     );
@@ -562,13 +914,18 @@ int main(void) {
     );
     zwlr_layer_surface_v1_add_listener(s.layer_surface, &layer_surface_listener, &s);
 
-    apply_empty_input_region(&s);
+    apply_input_region(&s);
     wl_surface_commit(s.surface);
     wl_display_flush(s.display);
 
     int wl_fd = wl_display_get_fd(s.display);
-    char in_buf[16384];
+    size_t in_cap = POKO_IN_BUF_INIT;
+    char *in_buf = (char *)malloc(in_cap);
+    if (!in_buf) {
+        return 1;
+    }
     size_t in_len = 0;
+    bool discarding_line = false;
 
     while (s.running && !g_stop) {
         while (wl_display_prepare_read(s.display) != 0) {
@@ -602,8 +959,28 @@ int main(void) {
         }
 
         if (fds[1].revents & POLLIN) {
-            ssize_t n = read(STDIN_FILENO, in_buf + in_len, sizeof(in_buf) - in_len - 1);
+            if (in_len + 1 >= in_cap) {
+                if (in_cap < POKO_IN_BUF_MAX) {
+                    size_t next_cap = in_cap * 2;
+                    if (next_cap > POKO_IN_BUF_MAX) next_cap = POKO_IN_BUF_MAX;
+                    char *grown = (char *)realloc(in_buf, next_cap);
+                    if (grown) {
+                        in_buf = grown;
+                        in_cap = next_cap;
+                    } else {
+                        in_len = 0;
+                        discarding_line = true;
+                    }
+                } else {
+                    in_len = 0;
+                    discarding_line = true;
+                }
+            }
+
+            size_t avail = in_cap - in_len - 1;
+            ssize_t n = read(STDIN_FILENO, in_buf + in_len, avail);
             if (n <= 0) {
+                if (n < 0 && errno == EINTR) continue;
                 break;
             }
             in_len += (size_t)n;
@@ -613,19 +990,26 @@ int main(void) {
             char *nl = NULL;
             while ((nl = strchr(line, '\n')) != NULL) {
                 *nl = '\0';
-                if (line[0] != '\0') {
+                if (discarding_line) {
+                    discarding_line = false;
+                } else if (line[0] != '\0') {
                     handle_command(&s, line);
                 }
                 line = nl + 1;
             }
             size_t rem = strlen(line);
-            memmove(in_buf, line, rem);
-            in_len = rem;
+            if (discarding_line) {
+                in_len = 0;
+            } else {
+                memmove(in_buf, line, rem);
+                in_len = rem;
+            }
         } else if (fds[1].revents & (POLLERR | POLLHUP)) {
             break;
         }
     }
 
+    free(in_buf);
     destroy_shm_buffers(&s);
     if (s.layer_surface) zwlr_layer_surface_v1_destroy(s.layer_surface);
     if (s.viewport) wp_viewport_destroy(s.viewport);
@@ -638,6 +1022,9 @@ int main(void) {
     if (s.pointer) wl_pointer_destroy(s.pointer);
     if (s.seat) wl_seat_destroy(s.seat);
     if (s.surface) wl_surface_destroy(s.surface);
+    for (int i = 0; i < s.output_count; i++) {
+        if (s.outputs[i].output) wl_output_destroy(s.outputs[i].output);
+    }
     if (s.viewporter) wp_viewporter_destroy(s.viewporter);
     if (s.layer_shell) zwlr_layer_shell_v1_destroy(s.layer_shell);
     if (s.shm) wl_shm_destroy(s.shm);

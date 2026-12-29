@@ -41,11 +41,33 @@ function getQueueLogs(update: unknown): string[] {
     .filter(Boolean);
 }
 
+export class FalJobCancelledError extends Error {
+  constructor() {
+    super('Generation cancelled.');
+    this.name = 'FalJobCancelledError';
+  }
+}
+
 export class FalService {
+  private activeJobs = new Map<string, AbortController>();
+
   constructor(
     private library: LibraryService,
     private getApiKey: () => string
   ) {}
+
+  cancelJob(jobId: string): void {
+    const controller = this.activeJobs.get(jobId);
+    if (controller && !controller.signal.aborted) {
+      controller.abort();
+    }
+  }
+
+  private throwIfAborted(signal: AbortSignal): void {
+    if (signal.aborted) {
+      throw new FalJobCancelledError();
+    }
+  }
 
   private ensureClient(): string {
     const key = this.getApiKey();
@@ -97,7 +119,16 @@ export class FalService {
       if (res.status === 401 || res.status === 403) {
         return { ok: false, message: 'Key rejected by fal.ai (401/403). Double-check the token.' };
       }
-      return { ok: true, message: 'Key format accepted by fal.ai.' };
+      if (res.status === 429) {
+        return { ok: false, message: 'Rate limited by fal.ai (429). Try again shortly.' };
+      }
+      if (res.status >= 500) {
+        return { ok: false, message: `fal.ai returned server error (${res.status}).` };
+      }
+      if (res.ok || res.status === 404 || res.status === 422) {
+        return { ok: true, message: 'Key accepted by fal.ai.' };
+      }
+      return { ok: false, message: `Unexpected fal.ai response (${res.status}).` };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return { ok: false, message: `Network check failed: ${msg}` };
@@ -106,6 +137,9 @@ export class FalService {
 
   async runCutoutPipeline(req: FalCutoutRequest, jobId: string, onProgress: ProgressFn): Promise<FalJobResult> {
     this.ensureClient();
+    const controller = new AbortController();
+    this.activeJobs.set(jobId, controller);
+    const { signal } = controller;
     const logs: string[] = [];
     const emit = (
       stage: FalJobProgress['stage'],
@@ -119,9 +153,11 @@ export class FalService {
     };
 
     try {
+      this.throwIfAborted(signal);
       emit('uploading', 'Uploading photo to fal.ai...', 12);
       const imageUrl = await this.uploadAssetToFal(req.imageAssetUrl);
 
+      this.throwIfAborted(signal);
       const modelId = req.modelId || FAL_BG_IMAGE_MODEL;
       emit('generating', 'Cutting out subject with BiRefNet...', 35, `Running ${modelId}`);
 
@@ -133,6 +169,7 @@ export class FalService {
         },
         logs: true,
         onQueueUpdate: (update) => {
+          if (signal.aborted) return;
           const msgs = getQueueLogs(update);
           if (update.status === 'IN_QUEUE') {
             emit('generating', 'Waiting in fal.ai queue...', 42);
@@ -142,6 +179,7 @@ export class FalService {
         },
       });
 
+      this.throwIfAborted(signal);
       const outUrl = extractImageUrl(result.data);
       if (!outUrl) {
         throw new Error('BiRefNet completed but no output image URL was returned.');
@@ -149,6 +187,7 @@ export class FalService {
 
       emit('downloading', 'Saving transparent cutout locally...', 85);
       const saved = await this.library.downloadRemoteFile(outUrl, `${req.name}-cutout`, '.png');
+      this.throwIfAborted(signal);
 
       const companion: CompanionAsset = {
         id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -166,8 +205,10 @@ export class FalService {
       return { companion, notes: ['Created HD transparent cutout via fal-ai/birefnet/v2.'] };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      emit('error', 'Cutout failed', 100, msg, msg);
+      emit('error', err instanceof FalJobCancelledError ? 'Cancelled' : 'Cutout failed', 100, msg, msg);
       throw err;
+    } finally {
+      this.activeJobs.delete(jobId);
     }
   }
 
@@ -177,6 +218,9 @@ export class FalService {
     onProgress: ProgressFn
   ): Promise<FalJobResult> {
     this.ensureClient();
+    const controller = new AbortController();
+    this.activeJobs.set(jobId, controller);
+    const { signal } = controller;
     const logs: string[] = [];
     const notes: string[] = [];
     const emit = (
@@ -191,9 +235,11 @@ export class FalService {
     };
 
     try {
+      this.throwIfAborted(signal);
       emit('uploading', 'Uploading reference photo...', 8);
       const imageUrl = await this.uploadAssetToFal(req.imageAssetUrl);
 
+      this.throwIfAborted(signal);
       emit('generating', 'Animating with AI video model...', 20, `Submitting to ${req.modelId}`);
 
       const durationStr = String(req.duration || 5);
@@ -205,6 +251,7 @@ export class FalService {
         },
         logs: true,
         onQueueUpdate: (update) => {
+          if (signal.aborted) return;
           const msgs = getQueueLogs(update);
           if (update.status === 'IN_QUEUE') {
             emit('generating', 'Queued on fal.ai GPU...', 26);
@@ -214,6 +261,7 @@ export class FalService {
         },
       });
 
+      this.throwIfAborted(signal);
       let finalVideoUrl = extractVideoUrl(videoResult.data);
       if (!finalVideoUrl) {
         throw new Error(`Model ${req.modelId} did not return a video URL.`);
@@ -223,6 +271,7 @@ export class FalService {
       let matteMode: 'alpha' | 'chroma' | 'sticker' = 'sticker';
 
       if (req.removeBg) {
+        this.throwIfAborted(signal);
         emit('matting', 'Removing background for desktop overlay...', 68, `Running ${FAL_BG_VIDEO_MODEL}`);
         try {
           const matteResult = await fal.subscribe(FAL_BG_VIDEO_MODEL, {
@@ -236,6 +285,7 @@ export class FalService {
             },
             logs: true,
             onQueueUpdate: (update) => {
+              if (signal.aborted) return;
               const msgs = getQueueLogs(update);
               if (update.status === 'IN_PROGRESS') {
                 emit('matting', 'Masking edges frame-by-frame...', 82, msgs[msgs.length - 1]);
@@ -243,6 +293,7 @@ export class FalService {
             },
           });
 
+          this.throwIfAborted(signal);
           const mattedUrl = extractVideoUrl(matteResult.data);
           if (mattedUrl) {
             finalVideoUrl = mattedUrl;
@@ -252,13 +303,16 @@ export class FalService {
             notes.push('Background remover returned no URL; saved as a clean sticker loop.');
           }
         } catch (matteErr) {
+          if (matteErr instanceof FalJobCancelledError) throw matteErr;
           const detail = matteErr instanceof Error ? matteErr.message : String(matteErr);
           notes.push(`Background removal skipped (${detail}). Using sticker frame mode (adjustable in Inspector).`);
         }
       }
 
+      this.throwIfAborted(signal);
       emit('downloading', 'Downloading animation loop locally...', 92);
       const saved = await this.library.downloadRemoteFile(finalVideoUrl, `${req.name}-anim`, '.mp4');
+      this.throwIfAborted(signal);
 
       const companion: CompanionAsset = {
         id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -280,8 +334,10 @@ export class FalService {
       return { companion, notes };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      emit('error', 'Animation failed', 100, msg, msg);
+      emit('error', err instanceof FalJobCancelledError ? 'Cancelled' : 'Animation failed', 100, msg, msg);
       throw err;
+    } finally {
+      this.activeJobs.delete(jobId);
     }
   }
 
@@ -291,6 +347,9 @@ export class FalService {
     onProgress: ProgressFn
   ): Promise<FalJobResult> {
     this.ensureClient();
+    const controller = new AbortController();
+    this.activeJobs.set(jobId, controller);
+    const { signal } = controller;
     const logs: string[] = [];
     const notes: string[] = [];
     const emit = (
@@ -305,6 +364,7 @@ export class FalService {
     };
 
     try {
+      this.throwIfAborted(signal);
       if (!req.imageAssetUrls.length) {
         throw new Error('Provide at least one reference image to sculpt a 3D companion.');
       }
@@ -312,9 +372,11 @@ export class FalService {
       emit('uploading', 'Uploading photo(s) for 3D reconstruction...', 10);
       const uploadedUrls: string[] = [];
       for (const localUrl of req.imageAssetUrls.slice(0, 4)) {
+        this.throwIfAborted(signal);
         uploadedUrls.push(await this.uploadAssetToFal(localUrl));
       }
 
+      this.throwIfAborted(signal);
       emit('generating', 'Sculpting 3D mesh & PBR textures...', 28, `Running ${req.modelId}`);
 
       const isHunyuan = req.modelId.includes('hunyuan');
@@ -336,6 +398,7 @@ export class FalService {
         input: inputPayload,
         logs: true,
         onQueueUpdate: (update) => {
+          if (signal.aborted) return;
           const msgs = getQueueLogs(update);
           if (update.status === 'IN_QUEUE') {
             emit('generating', 'Queued for 3D sculpting...', 34);
@@ -345,6 +408,7 @@ export class FalService {
         },
       });
 
+      this.throwIfAborted(signal);
       let glbUrl = extractGlbUrl(genResult.data);
       if (!glbUrl) {
         throw new Error(`3D model ${req.modelId} did not return a GLB URL.`);
@@ -354,18 +418,21 @@ export class FalService {
       let rigStatus: 'none' | 'rigged' = 'none';
 
       if (req.autoRig) {
+        this.throwIfAborted(signal);
         emit('rigging', 'Attempting auto-rigging via Meshy...', 74, `Running ${FAL_RIG_MODEL}`);
         try {
           const rigResult = await fal.subscribe(FAL_RIG_MODEL, {
             input: { model_url: glbUrl },
             logs: true,
             onQueueUpdate: (update) => {
+              if (signal.aborted) return;
               const msgs = getQueueLogs(update);
               if (update.status === 'IN_PROGRESS') {
                 emit('rigging', 'Binding skeleton & walk weights...', 82, msgs[msgs.length - 1]);
               }
             },
           });
+          this.throwIfAborted(signal);
           const riggedUrl = extractGlbUrl(rigResult.data);
           if (riggedUrl) {
             glbUrl = riggedUrl;
@@ -375,6 +442,7 @@ export class FalService {
             notes.push('Auto-rig returned no GLB; keeping sculpted model (animated live by Poko 3D Life Engine).');
           }
         } catch (rigErr) {
+          if (rigErr instanceof FalJobCancelledError) throw rigErr;
           const detail = rigErr instanceof Error ? rigErr.message : String(rigErr);
           notes.push(
             `Auto-rig skipped (best for biped/humanoid shapes: ${detail}). Poko 3D Life Engine will still animate this mesh!`
@@ -382,8 +450,10 @@ export class FalService {
         }
       }
 
+      this.throwIfAborted(signal);
       emit('downloading', 'Saving 3D GLB companion locally...', 90);
       const saved = await this.library.downloadRemoteFile(glbUrl, `${req.name}-3d`, '.glb');
+      this.throwIfAborted(signal);
 
       const companion: CompanionAsset = {
         id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -405,8 +475,10 @@ export class FalService {
       return { companion, notes };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      emit('error', '3D generation failed', 100, msg, msg);
+      emit('error', err instanceof FalJobCancelledError ? 'Cancelled' : '3D generation failed', 100, msg, msg);
       throw err;
+    } finally {
+      this.activeJobs.delete(jobId);
     }
   }
 }

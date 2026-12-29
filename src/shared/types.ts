@@ -167,6 +167,33 @@ export interface FalJobResult {
   notes: string[];
 }
 
+export interface FalJobState {
+  jobId: string;
+  mode: 'puppet' | 'video' | '3d';
+  name: string;
+  running: boolean;
+  progress: FalJobProgress | null;
+  previewAsset: CompanionAsset | null;
+  notes: string[];
+  errorMsg: string | null;
+}
+
+export interface OverlayAtlasTile {
+  id: string;
+  ax: number;
+  ay: number;
+  w: number;
+  h: number;
+  dx: number;
+  dy: number;
+}
+
+export interface OverlayAtlasLayout {
+  atlasW: number;
+  atlasH: number;
+  tiles: OverlayAtlasTile[];
+}
+
 export interface PokoAPI {
   getState: () => Promise<PokoState>;
   saveState: (partial: Partial<PokoState>) => Promise<PokoState>;
@@ -182,20 +209,34 @@ export interface PokoAPI {
   hopPetsOutOfWay: (instanceId?: string) => Promise<PokoState>;
   movePetsToCorner: (corner: ScreenCorner, instanceId?: string) => Promise<PokoState>;
   hideToBackground: () => Promise<void>;
+  openStudio: () => Promise<void>;
   quitApp: () => Promise<void>;
   getPlatformInfo: () => Promise<PlatformInfo>;
   saveDataUrl: (dataUrl: string, baseName: string, ext: string) => Promise<UploadedLocalFile>;
   importFilesDialog: (kind: 'image' | 'asset') => Promise<UploadedLocalFile[]>;
   importFileBuffers: (files: Array<{ name: string; bytes: Uint8Array; mimeType: string }>) => Promise<UploadedLocalFile[]>;
+  cleanupUnusedAssets: (assetUrls: string[]) => Promise<void>;
   runFalCutout: (req: FalCutoutRequest, jobId: string) => Promise<FalJobResult>;
   runFalVideo: (req: FalVideoRequest, jobId: string) => Promise<FalJobResult>;
   runFal3d: (req: Fal3dRequest, jobId: string) => Promise<FalJobResult>;
+  cancelFalJob: (jobId: string) => Promise<void>;
   testFalKey: (apiKey?: string) => Promise<{ ok: boolean; message: string }>;
   onStateUpdated: (cb: (state: PokoState) => void) => () => void;
+  onPlatformInfoUpdated: (cb: (info: PlatformInfo) => void) => () => void;
   onFalProgress: (cb: (progress: FalJobProgress) => void) => () => void;
   onSummon: (cb: (payload: { instanceId: string; untilMs: number }) => void) => () => void;
   onCursorPoint: (cb: (pt: { x: number; y: number; inside?: boolean }) => void) => () => void;
   onNudgeFrame: (cb: () => void) => () => void;
   /** Overlay only: pet hit boxes ("x,y,w,h;...") that should catch the mouse. */
   setOverlayHitRects: (rects: string) => void;
+  /** Overlay only: visible pet regions ("x,y,w,h;..." or "*") for tight multi-rect SHM uploads. */
+  setOverlayPaintRects: (rects: string) => void;
+  /** Overlay only (Wayland atlas mode): packed tile coordinates in the compact offscreen window and target screen coords. */
+  setOverlayAtlasLayout: (layout: OverlayAtlasLayout) => void;
+  /** Overlay only (Wayland atlas mode): notified when the target display logical size changes. */
+  onOverlayScreenSize: (cb: (size: { width: number; height: number }) => void) => () => void;
+  /** Overlay only (Wayland atlas mode): forwarded layer-surface pointer events in screen coordinates. */
+  onAtlasPointer: (cb: (msg: { ev: string; x: number; y: number; button?: string }) => void) => () => void;
+  /** Overlay only: tells main process whether any pet is currently visible on this display. */
+  setOverlayActive: (active: boolean) => void;
 }

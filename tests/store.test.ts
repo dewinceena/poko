@@ -81,4 +81,25 @@ describe('PokoStore', () => {
     expect(preserved.settings.dodgeCursorMode).toBe('ghost');
     expect(preserved.settings.settingsVersion).toBe(2);
   });
+
+  it('encrypts falApiKey at rest when a SecretCodec is provided and decrypts on reload', () => {
+    const dir = makeTempDir();
+    const codec = {
+      encrypt: (plain: string) => Buffer.from(plain, 'utf8').toString('base64'),
+      decrypt: (cipher: string) => Buffer.from(cipher, 'base64').toString('utf8'),
+    };
+    const secret = 'fal_secret_token_xyz_123';
+
+    const store1 = new PokoStore(dir, codec);
+    store1.updateSettings({ falApiKey: secret });
+    expect(store1.getState().settings.falApiKey).toBe(secret);
+
+    const diskRaw = fs.readFileSync(path.join(dir, 'poko-state.json'), 'utf8');
+    expect(diskRaw).not.toContain(secret);
+    expect(diskRaw).toContain('"enc:');
+
+    const store2 = new PokoStore(dir, codec);
+    expect(store2.getState().settings.falApiKey).toBe(secret);
+    expect(store2.getEffectiveFalKey()).toBe(secret);
+  });
 });

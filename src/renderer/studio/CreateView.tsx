@@ -20,11 +20,12 @@ import { SAMPLE_PET_PHOTO_SVG, createDefaultStageInstance } from '../../shared/s
 import type {
   AppSettings,
   CompanionAsset,
-  FalJobProgress,
+  FalJobState,
 } from '../../shared/types';
 import { pokoApi, isElectronRuntime } from '../api';
 import { CompanionRenderer } from '../components/CompanionRenderer';
 import { removeSimpleBackgroundToPngDataUrl } from '../components/PuppetCanvas';
+import type { FalJobStartPayload } from './StudioApp';
 
 type CreateMode = 'puppet' | 'video' | '3d' | 'import';
 
@@ -32,6 +33,10 @@ interface CreateViewProps {
   settings: AppSettings;
   hasFalKey: boolean;
   seed: { mode: CreateMode; imageUrl?: string; name?: string } | null;
+  jobState: FalJobState | null;
+  onStartFalJob: (payload: FalJobStartPayload) => Promise<void>;
+  onCancelFalJob: () => Promise<void>;
+  onClearJobState: () => void;
   onConsumeSeed: () => void;
   onOpenSettings: () => void;
   onCompanionCreated: (companion: CompanionAsset, autoStage?: boolean) => Promise<void>;
@@ -78,6 +83,10 @@ export function CreateView({
   settings,
   hasFalKey,
   seed,
+  jobState,
+  onStartFalJob,
+  onCancelFalJob,
+  onClearJobState,
   onConsumeSeed,
   onOpenSettings,
   onCompanionCreated,
@@ -102,15 +111,34 @@ export function CreateView({
   const [autoRig, setAutoRig] = useState(settings.autoRig3d);
   const [resolution3d, setResolution3d] = useState(1024);
 
-  // Run / preview state
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<FalJobProgress | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [previewAsset, setPreviewAsset] = useState<CompanionAsset | null>(null);
+  // Local / instant preview state
+  const [localRunning, setLocalRunning] = useState(false);
+  const [localNotes, setLocalNotes] = useState<string[]>([]);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localPreview, setLocalPreview] = useState<CompanionAsset | null>(null);
 
+  const tempCutoutUrlsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const flushTempCutouts = (keepUrl?: string) => {
+    const toDelete: string[] = [];
+    for (const url of tempCutoutUrlsRef.current) {
+      if (url !== keepUrl) {
+        toDelete.push(url);
+        tempCutoutUrlsRef.current.delete(url);
+      }
+    }
+    if (toDelete.length > 0) {
+      void pokoApi.cleanupUnusedAssets(toDelete);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      flushTempCutouts();
+    };
+  }, []);
 
   useEffect(() => {
     if (!seed) return;
@@ -119,18 +147,12 @@ export function CreateView({
     if (seed.imageUrl) {
       setImages([{ url: seed.imageUrl, label: seed.name || 'Reference' }]);
     }
-    setPreviewAsset(null);
-    setErrorMsg(null);
-    setNotes([]);
+    flushTempCutouts();
+    setLocalPreview(null);
+    setLocalError(null);
+    setLocalNotes([]);
     onConsumeSeed();
   }, [seed, onConsumeSeed]);
-
-  useEffect(() => {
-    const unsub = pokoApi.onFalProgress((p) => {
-      setProgress(p);
-    });
-    return unsub;
-  }, []);
 
   const addFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -142,8 +164,9 @@ export function CreateView({
     }
     const saved = await pokoApi.importFileBuffers(payload);
     setImages((prev) => [...prev, ...saved.map((s) => ({ url: s.assetUrl, label: s.name }))]);
-    setPreviewAsset(null);
-    setErrorMsg(null);
+    flushTempCutouts();
+    setLocalPreview(null);
+    setLocalError(null);
   };
 
   const handleBrowseImages = async () => {
@@ -151,7 +174,8 @@ export function CreateView({
       const files = await pokoApi.importFilesDialog('image');
       if (files.length) {
         setImages((prev) => [...prev, ...files.map((s) => ({ url: s.assetUrl, label: s.name }))]);
-        setPreviewAsset(null);
+        flushTempCutouts();
+        setLocalPreview(null);
       }
     } else {
       fileInputRef.current?.click();
@@ -159,7 +183,7 @@ export function CreateView({
   };
 
   const handleImportAssetFile = async (files?: FileList | null) => {
-    setErrorMsg(null);
+    setLocalError(null);
     let imported: Array<{ name: string; assetUrl: string; mimeType: string }> = [];
     if (files && files.length > 0) {
       const payload = await Promise.all(
@@ -199,40 +223,44 @@ export function CreateView({
       model3dMeta: is3d ? { rigStatus: 'none', sourceModel: 'Local Import' } : undefined,
       tags: ['Imported'],
     };
-    setPreviewAsset(comp);
-    setNotes([`Imported ${first.name} ready for stage.`]);
+    flushTempCutouts();
+    onClearJobState();
+    setLocalPreview(comp);
+    setLocalNotes([`Imported ${first.name} ready for stage.`]);
   };
 
   const handleUseSample = () => {
     setImages([{ url: SAMPLE_PET_PHOTO_SVG, label: 'Sample Pup' }]);
     setName('Waffles');
-    setPreviewAsset(null);
-    setErrorMsg(null);
+    flushTempCutouts();
+    setLocalPreview(null);
+    setLocalError(null);
   };
 
   const handleGenerate = async () => {
-    setErrorMsg(null);
-    setNotes([]);
-    setProgress(null);
+    setLocalError(null);
+    setLocalNotes([]);
 
     if (!images.length) {
-      setErrorMsg('Drop or select at least one photo first.');
+      setLocalError('Drop or select at least one photo first.');
       return;
     }
 
     const needsFal = mode === 'video' || mode === '3d' || (mode === 'puppet' && cutoutMethod === 'fal');
     if (needsFal && !hasFalKey) {
-      setErrorMsg('Add your fal.ai API key in Settings to run AI models (or switch to Instant Local Puppet).');
+      setLocalError('Add your fal.ai API key in Settings to run AI models (or switch to Instant Local Puppet).');
       return;
     }
 
-    setRunning(true);
-    try {
-      const jobId = `job-${Date.now()}`;
-
-      if (mode === 'puppet' && cutoutMethod === 'local') {
+    if (mode === 'puppet' && cutoutMethod === 'local') {
+      setLocalRunning(true);
+      try {
         const pngDataUrl = await removeSimpleBackgroundToPngDataUrl(images[0].url, localTolerance);
         const saved = await pokoApi.saveDataUrl(pngDataUrl, `${name || 'puppet'}-cutout`, '.png');
+        if (saved.assetUrl.startsWith('poko-asset://')) {
+          tempCutoutUrlsRef.current.add(saved.assetUrl);
+          flushTempCutouts(saved.assetUrl);
+        }
         const comp: CompanionAsset = {
           id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: name.trim() || 'New Puppet',
@@ -244,50 +272,68 @@ export function CreateView({
           videoMatte: { mode: 'alpha' },
           tags: ['2D', 'Local Cutout'],
         };
-        setPreviewAsset(comp);
-        setNotes(['Created instant transparent cutout locally (no API key needed!).']);
-      } else if (mode === 'puppet' && cutoutMethod === 'fal') {
-        const res = await pokoApi.runFalCutout(
-          { imageAssetUrl: images[0].url, name: name.trim() || 'New Puppet' },
-          jobId
-        );
-        setPreviewAsset(res.companion);
-        setNotes(res.notes);
-      } else if (mode === 'video') {
-        const res = await pokoApi.runFalVideo(
-          {
-            imageAssetUrl: images[0].url,
-            name: name.trim() || 'Animated Pet',
-            prompt: motionPrompt,
-            modelId: videoModel,
-            duration: videoDuration,
-            removeBg: removeVideoBg,
-          },
-          jobId
-        );
-        setPreviewAsset(res.companion);
-        setNotes(res.notes);
-      } else if (mode === '3d') {
-        const res = await pokoApi.runFal3d(
-          {
-            imageAssetUrls: images.map((i) => i.url),
-            name: name.trim() || '3D Pet',
-            modelId: model3d,
-            autoRig,
-            resolution: resolution3d,
-            textureSize: 2048,
-          },
-          jobId
-        );
-        setPreviewAsset(res.companion);
-        setNotes(res.notes);
+        onClearJobState();
+        setLocalPreview(comp);
+        setLocalNotes(['Created instant transparent cutout locally (no API key needed!).']);
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setLocalRunning(false);
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setRunning(false);
+      return;
+    }
+
+    flushTempCutouts();
+    setLocalPreview(null);
+
+    if (mode === 'puppet' && cutoutMethod === 'fal') {
+      await onStartFalJob({
+        mode: 'puppet',
+        name: name.trim() || 'New Puppet',
+        req: { imageAssetUrl: images[0].url, name: name.trim() || 'New Puppet' },
+      });
+    } else if (mode === 'video') {
+      await onStartFalJob({
+        mode: 'video',
+        name: name.trim() || 'Animated Pet',
+        req: {
+          imageAssetUrl: images[0].url,
+          name: name.trim() || 'Animated Pet',
+          prompt: motionPrompt,
+          modelId: videoModel,
+          duration: videoDuration,
+          removeBg: removeVideoBg,
+        },
+      });
+    } else if (mode === '3d') {
+      await onStartFalJob({
+        mode: '3d',
+        name: name.trim() || '3D Pet',
+        req: {
+          imageAssetUrls: images.map((i) => i.url),
+          name: name.trim() || '3D Pet',
+          modelId: model3d,
+          autoRig,
+          resolution: resolution3d,
+          textureSize: 2048,
+        },
+      });
     }
   };
+
+  const handleSaveCompanion = async (companion: CompanionAsset, autoStage: boolean) => {
+    tempCutoutUrlsRef.current.delete(companion.assetUrl);
+    flushTempCutouts();
+    setLocalPreview(null);
+    await onCompanionCreated(companion, autoStage);
+  };
+
+  const falRunning = Boolean(jobState?.running);
+  const running = localRunning || falRunning;
+  const progress = jobState?.progress ?? null;
+  const previewAsset = localPreview ?? jobState?.previewAsset ?? null;
+  const notes = localPreview ? localNotes : (jobState?.notes ?? []);
+  const errorMsg = localError ?? jobState?.errorMsg ?? null;
 
   const dummyInstance = createDefaultStageInstance(previewAsset?.id || 'preview', {
     behavior: 'perch',
@@ -315,8 +361,8 @@ export function CreateView({
                 key={m.id}
                 onClick={() => {
                   setMode(m.id);
-                  setErrorMsg(null);
-                  setNotes([]);
+                  setLocalError(null);
+                  setLocalNotes([]);
                 }}
                 className={`p-3.5 rounded-2xl border text-left cursor-pointer transition ${
                   active
@@ -704,11 +750,20 @@ export function CreateView({
         </div>
 
         {/* Live fal.ai Queue Progress */}
-        {progress && running && (
+        {progress && falRunning && (
           <div className="poko-card p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-[12.5px]">
-              <span className="font-semibold">{progress.status}</span>
-              <span className="font-mono-num text-[var(--ink-muted)]">{progress.percent}%</span>
+            <div className="flex items-center justify-between gap-2 text-[12.5px]">
+              <span className="font-semibold truncate">{progress.status}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono-num text-[var(--ink-muted)]">{progress.percent}%</span>
+                <button
+                  type="button"
+                  onClick={() => void onCancelFalJob()}
+                  className="px-2 py-0.5 rounded-md border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--accent-persimmon)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
             <div className="w-full h-2 rounded-full bg-[var(--bg-sunken)] overflow-hidden">
               <div
@@ -742,13 +797,13 @@ export function CreateView({
             <div className="grid grid-cols-2 gap-2">
               <button
                 className="poko-btn-secondary text-[13px]"
-                onClick={() => void onCompanionCreated(previewAsset, false)}
+                onClick={() => void handleSaveCompanion(previewAsset, false)}
               >
                 Save to Cast
               </button>
               <button
                 className="poko-btn-primary text-[13px]"
-                onClick={() => void onCompanionCreated(previewAsset, true)}
+                onClick={() => void handleSaveCompanion(previewAsset, true)}
               >
                 Save &amp; Put on Stage
               </button>

@@ -16,6 +16,7 @@ interface CompanionRendererProps {
   maxFps?: number;
   onClickPet?: () => void;
   onClipsLoaded?: (clips: string[]) => void;
+  suppressClickRef?: React.MutableRefObject<boolean>;
 }
 
 function easeOutBack(t: number): number {
@@ -91,10 +92,15 @@ export function CompanionRenderer({
   maxFps,
   onClickPet,
   onClipsLoaded,
+  suppressClickRef,
 }: CompanionRendererProps) {
   const [petPulse, setPetPulse] = useState(0);
 
   const handleClick = () => {
+    if (suppressClickRef?.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     setPetPulse((n) => n + 1);
     onClickPet?.();
   };
@@ -134,7 +140,11 @@ export function CompanionRenderer({
           onClipsLoaded={onClipsLoaded}
         />
       ) : companion.kind === 'video' ? (
-        <VideoMatteCanvas assetUrl={companion.assetUrl} matte={companion.videoMatte} />
+        <VideoMatteCanvas
+          assetUrl={companion.assetUrl}
+          matte={companion.videoMatte}
+          lowPowerMode={lowPowerMode}
+        />
       ) : (
         <PuppetCanvas
           assetUrl={companion.assetUrl}
