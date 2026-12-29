@@ -8,7 +8,7 @@
   .\scripts\install-windows.ps1 -Uninstall
 #>
 param(
-  [string]$Repo = $env:POKO_GITHUB_REPO,
+  [string]$Repo = $(if ($env:POKO_GITHUB_REPO) { $env:POKO_GITHUB_REPO } else { "dewinceena/poko" }),
   [string]$ExePath = "",
   [switch]$DesktopShortcut,
   [switch]$Uninstall,
@@ -38,21 +38,25 @@ if ($Uninstall) {
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
+$CopiedLocal = $false
+
 # 1. Explicit -ExePath
 if ($ExePath -and (Test-Path $ExePath)) {
   Copy-Item $ExePath $TargetExe -Force
+  $CopiedLocal = $true
 }
 # 2. Auto-detect local release/*.exe
-elseif (Test-Path (Join-Path $PSScriptRoot "..\release")) {
+elseif ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\release"))) {
   $LocalExe = Get-ChildItem (Join-Path $PSScriptRoot "..\release") -Filter "*portable*.exe" | Select-Object -First 1
   if ($LocalExe) {
     Write-Host "Found local portable build: $($LocalExe.FullName)" -ForegroundColor Cyan
     Copy-Item $LocalExe.FullName $TargetExe -Force
+    $CopiedLocal = $true
   }
 }
 
 # 3. Download latest portable .exe from GitHub Releases
-if (-not (Test-Path $TargetExe) -or (-not $ExePath -and $Repo)) {
+if (-not $CopiedLocal) {
   if (-not $Repo) {
     throw "No local portable .exe found. Pass -Repo '<owner/repo>' or -ExePath '<path-to-Poko-portable.exe>'."
   }

@@ -11,7 +11,7 @@ asarUnpack:
   - dist-electron/native/*
 linux:
   icon: build/icon.png
-  artifactName: Poko-${version}-linux-${arch}.${ext}
+  artifactName: Poko-linux-${arch}.${ext}
   target:
     - AppImage
     - tar.gz
@@ -24,15 +24,19 @@ linux:
       Comment: Cozy live desktop companion studio & screen overlay
       StartupWMClass: poko
       Categories: Utility;Graphics;
+appImage:
+  artifactName: Poko-linux-${arch}.${ext}
+deb:
+  artifactName: Poko-linux-${arch}.${ext}
 win:
   icon: build/icon.ico
   target:
     - portable
     - nsis
 portable:
-  artifactName: Poko-${version}-windows-portable.exe
+  artifactName: Poko-windows-portable.exe
 nsis:
-  artifactName: Poko-${version}-windows-setup.exe
+  artifactName: Poko-windows-setup.exe
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

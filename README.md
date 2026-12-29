@@ -17,6 +17,13 @@ Turn any photo of your pet, favorite character, or doodle into a **living 2D pup
 </p>
 
 <p>
+  <a href="https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-x86_64.AppImage"><img src="https://img.shields.io/badge/Download-Linux%20AppImage-E85D3F?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (AppImage)" /></a>
+  <a href="https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-portable.exe"><img src="https://img.shields.io/badge/Download-Windows%20(.exe)-2E66B8?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows (Portable .exe)" /></a>
+  <a href="https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-amd64.deb"><img src="https://img.shields.io/badge/Download-Ubuntu%20%2F%20Debian%20(.deb)-D8941A?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download for Ubuntu and Debian (.deb)" /></a>
+  <a href="https://github.com/dewinceena/poko/releases/latest"><img src="https://img.shields.io/badge/All-Releases-3D8B68?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
+</p>
+
+<p>
   <a href="#-minimal-install-windows--every-linux-distro"><b>Install</b></a> ·
   <a href="#-see-poko-in-action"><b>Live Demo</b></a> ·
   <a href="#-turn-one-photo-into-three-kinds-of-life"><b>Create Modes</b></a> ·
@@ -89,22 +96,32 @@ Ready the very second you open Poko — zero setup needed:
 ## 🚀 Minimal Install (Windows & Every Linux Distro)
 
 > **Zero bloat. Zero admin/sudo needed. Zero accounts.**  
-> Pick your platform below — if you just want to try Poko immediately, grab the portable build from your repo's **GitHub Releases** page and double-click!
+> Click a button below to grab the latest build directly, or run the 1-line installer for your OS.
+
+| Platform | Download | Notes |
+| :--- | :--- | :--- |
+| **Linux (All Distros)** | **[Download `Poko-linux-x86_64.AppImage`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-x86_64.AppImage)** | Zero-install universal AppImage (Arch, Omarchy, Fedora, openSUSE…) |
+| **Ubuntu / Debian / Mint** | **[Download `Poko-linux-amd64.deb`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-amd64.deb)** | Native `.deb` package with launcher entry |
+| **Linux (Archive)** | **[Download `Poko-linux-x64.tar.gz`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-x64.tar.gz)** | Plain portable archive |
+| **Windows 10 / 11 (Portable)** | **[Download `Poko-windows-portable.exe`](https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-portable.exe)** | Double-click & run — zero install, zero admin |
+| **Windows 10 / 11 (Installer)** | **[Download `Poko-windows-setup.exe`](https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-setup.exe)** | Standard setup with Start Menu & Desktop shortcuts |
+
+*(Or browse every release on the **[GitHub Releases](https://github.com/dewinceena/poko/releases/latest)** page.)*
 
 ### 🐧 Every Linux Distro *(Ubuntu, Debian, Fedora, Arch, Omarchy, Mint, Pop!\_OS, openSUSE, Void…)*
 
 **Option A — Zero-Install AppImage (fastest)**
-1. Download `Poko-<version>-linux-x86_64.AppImage` from **Releases**.
+1. Download **[`Poko-linux-x86_64.AppImage`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-x86_64.AppImage)**.
 2. Make it executable and run:
    ```bash
-   chmod +x Poko-*-linux-*.AppImage
-   ./Poko-*-linux-*.AppImage
+   chmod +x Poko-linux-x86_64.AppImage
+   ./Poko-linux-x86_64.AppImage
    ```
-   *(Or grab the `.deb` on Ubuntu/Debian/Mint, or the `.tar.gz` anywhere.)*
+   *(Or grab the [`.deb`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-amd64.deb) on Ubuntu/Debian/Mint, or the [`.tar.gz`](https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-x64.tar.gz) anywhere.)*
 
 **Option B — 1-Command Zero-Sudo Installer (recommended — adds app launcher icon & fixes missing FUSE2 automatically!)**
 ```bash
-bash scripts/install-linux.sh --repo dewinceena/poko
+curl -fsSL https://raw.githubusercontent.com/dewinceena/poko/main/scripts/install-linux.sh | bash
 ```
 What `install-linux.sh` does cleanly inside your home folder (no `sudo`!):
 - Detects if `libfuse.so.2` is missing (common on fresh Ubuntu 24.04 & minimal Arch/Omarchy) and automatically extracts for **instant FUSE-free launch**.
@@ -140,15 +157,15 @@ windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, 
 ### 🪟 Windows 10 & Windows 11
 
 **Option A — Zero-Install Portable `.exe` (literally double-click & play!)**
-1. Download `Poko-<version>-windows-portable.exe` from **Releases**.
+1. Download **[`Poko-windows-portable.exe`](https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-portable.exe)**.
 2. Double-click it. Done! No installer, no admin prompt, no registry clutter.
 
 **Option B — Standard Setup Installer**
-- Download and run `Poko-<version>-windows-setup.exe` for Start Menu & Desktop shortcuts and your choice of install folder.
+- Download and run **[`Poko-windows-setup.exe`](https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-setup.exe)** for Start Menu & Desktop shortcuts and your choice of install folder.
 
-**Option C — Zero-Admin PowerShell Helper**
+**Option C — Zero-Admin PowerShell One-Liner**
 ```powershell
-.\scripts\install-windows.ps1 -Repo "dewinceena/poko" -DesktopShortcut
+irm https://raw.githubusercontent.com/dewinceena/poko/main/scripts/install-windows.ps1 | iex
 ```
 *(Places Poko neatly in `%LOCALAPPDATA%\Poko\Poko.exe` with no admin prompt. Remove anytime with `.\scripts\install-windows.ps1 -Uninstall`.)*
 

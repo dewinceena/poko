@@ -4,7 +4,7 @@ set -euo pipefail
 # Universal minimal Linux installer for Poko (NO sudo required!)
 # Works on Omarchy (Hyprland), Arch, Ubuntu, Debian, Fedora, Mint, Pop!_OS, openSUSE, Void, etc.
 
-REPO="${POKO_GITHUB_REPO:-}"
+REPO="${POKO_GITHUB_REPO:-dewinceena/poko}"
 LOCAL_APPIMAGE=""
 NO_DESKTOP=0
 
@@ -73,8 +73,11 @@ LAUNCHER="$BIN_DIR/poko"
 DESKTOP_FILE="$APPS_DIR/poko.desktop"
 ICON_FILE="$ICON_DIR/poko.png"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]:-}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+fi
 
 mkdir -p "$BIN_DIR" "$APP_DIR"
 
@@ -93,7 +96,7 @@ if [[ -n "$LOCAL_APPIMAGE" ]]; then
 fi
 
 # 2. Auto-detect a locally built release/*.AppImage
-if [[ -z "$SOURCE_APPIMAGE" && -d "$PROJECT_ROOT/release" ]]; then
+if [[ -z "$SOURCE_APPIMAGE" && -n "$PROJECT_ROOT" && -d "$PROJECT_ROOT/release" ]]; then
   FOUND="$(find "$PROJECT_ROOT/release" -maxdepth 1 -type f -name "*.AppImage" | head -n 1 || true)"
   if [[ -n "$FOUND" ]]; then
     SOURCE_APPIMAGE="$FOUND"
@@ -123,7 +126,7 @@ if [[ -z "$SOURCE_APPIMAGE" && -n "$REPO" ]]; then
 fi
 
 # 4. If running inside the Poko source checkout with no AppImage yet, offer to build it
-if [[ -z "$SOURCE_APPIMAGE" && -f "$PROJECT_ROOT/package.json" && -f "$PROJECT_ROOT/electron-builder.yml" ]]; then
+if [[ -z "$SOURCE_APPIMAGE" && -n "$PROJECT_ROOT" && -f "$PROJECT_ROOT/package.json" && -f "$PROJECT_ROOT/electron-builder.yml" ]]; then
   echo "No prebuilt AppImage found in ./release."
   if command -v npm >/dev/null 2>&1; then
     read -r -p "Build a local AppImage now with 'npm run dist:linux:appimage'? [Y/n] " REPLY
@@ -179,7 +182,7 @@ chmod +x "$LAUNCHER"
 # Install icon and .desktop entry for Walker (Omarchy), GNOME, KDE, Wofi, Rofi, Fuzzel
 if [[ "$NO_DESKTOP" -eq 0 ]]; then
   mkdir -p "$ICON_DIR" "$APPS_DIR"
-  if [[ -f "$PROJECT_ROOT/build/icon.png" ]]; then
+  if [[ -n "$PROJECT_ROOT" && -f "$PROJECT_ROOT/build/icon.png" ]]; then
     cp "$PROJECT_ROOT/build/icon.png" "$ICON_FILE"
   elif [[ -f "$APP_DIR/squashfs-root/poko.png" ]]; then
     cp "$APP_DIR/squashfs-root/poko.png" "$ICON_FILE"
