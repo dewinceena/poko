@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Cross-platform desktop companion studio & live screen overlay powered by fal.ai and Three.js",
   "homepage": "https://github.com/dewinceena/poko",
+  "funding": {
+    "type": "ko-fi",
+    "url": "https://ko-fi.com/dewinceena"
+  },
   "author": "dewinceena <dewinceena@gmail.com>",
   "license": "GPL-3.0-or-later",
   "keywords": [

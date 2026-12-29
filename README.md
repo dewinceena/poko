@@ -21,6 +21,7 @@ Turn any photo of your pet, favorite character, or doodle into a **living 2D pup
   <a href="https://github.com/dewinceena/poko/releases/latest/download/Poko-windows-portable.exe"><img src="https://img.shields.io/badge/Download-Windows%20(.exe)-2E66B8?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows (Portable .exe)" /></a>
   <a href="https://github.com/dewinceena/poko/releases/latest/download/Poko-linux-amd64.deb"><img src="https://img.shields.io/badge/Download-Ubuntu%20%2F%20Debian%20(.deb)-D8941A?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download for Ubuntu and Debian (.deb)" /></a>
   <a href="https://github.com/dewinceena/poko/releases/latest"><img src="https://img.shields.io/badge/All-Releases-3D8B68?style=for-the-badge&logo=github&logoColor=white" alt="All GitHub Releases" /></a>
+  <a href="https://ko-fi.com/dewinceena"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support Poko on Ko-fi" /></a>
 </p>
 
 <p>
@@ -29,7 +30,8 @@ Turn any photo of your pet, favorite character, or doodle into a **living 2D pup
   <a href="#-turn-one-photo-into-three-kinds-of-life"><b>Create Modes</b></a> ·
   <a href="#-omarchy--hyprland-ready-out-of-the-box"><b>Omarchy</b></a> ·
   <a href="docs/GUIDE.md"><b>Full Manual</b></a> ·
-  <a href="CONTRIBUTING.md"><b>Contribute</b></a>
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a> ·
+  <a href="https://ko-fi.com/dewinceena"><b>Support on Ko-fi</b></a>
 </p>
 
 <br />
@@ -283,6 +285,8 @@ Read the complete **[Poko User Manual & Platform Handbook → `docs/GUIDE.md`](d
 ## 🤝 Contributing & License
 
 Contributions, new starter 3D toys, compositor window rules, and bug reports are super welcome! Check out **[CONTRIBUTING.md](CONTRIBUTING.md)** to get started.
+
+If Poko makes your desktop a little cozier, you can support development on **[Ko-fi](https://ko-fi.com/dewinceena)** ☕
 
 Released under the **[GNU General Public License v3.0 or later](LICENSE)** — free & open source forever.
 
