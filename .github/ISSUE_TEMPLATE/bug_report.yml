@@ -62,7 +62,7 @@ body:
         - install-linux.sh
         - .deb package
         - .tar.gz archive
-        - AUR (pufflet-bin)
+        - Local PKGBUILD / AUR (coming soon)
         - Windows portable .exe
         - Windows setup .exe
         - install-windows.ps1

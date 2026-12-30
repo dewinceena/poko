@@ -33,7 +33,7 @@
       cta.href = BASE_DL + 'Pufflet-linux-x86_64.AppImage';
       label.textContent = 'Download for Linux (AppImage)';
       if (note) {
-        note.textContent = 'Linux (Wayland / Hyprland / X11) · Zero-sudo AppImage, .deb & AUR · Also for Windows 10/11';
+        note.textContent = 'Linux (Wayland / Hyprland / X11) · Zero-sudo AppImage & .deb (AUR coming soon) · Also for Windows 10/11';
       }
     }
   }

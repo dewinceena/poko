@@ -1,5 +1,7 @@
 # Publishing `pufflet-bin` to the AUR
 
+> **Status:** `pufflet-bin` is not yet published on the AUR (coming soon). Arch/Omarchy users can use `scripts/install-linux.sh`, the AppImage, or build locally with `makepkg -si` below.
+
 This folder contains the Arch User Repository (AUR) packaging template for **Pufflet** (`pufflet-bin`), allowing Arch Linux and Omarchy users to install with:
 
 ```bash

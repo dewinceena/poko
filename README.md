@@ -131,11 +131,9 @@ What `install-linux.sh` does cleanly inside your home folder (no `sudo`!):
 - Adds `~/.local/bin/pufflet` (so `pufflet`, `pufflet --background`, and `pufflet --ozone-platform=x11` work from anywhere).
 - Uninstall anytime with `bash scripts/uninstall-linux.sh` *(keeps your saved pets unless you pass `--purge`)*.
 
-**Option C — Arch Linux / Omarchy (AUR)**
-```bash
-yay -S pufflet-bin   # or: paru -S pufflet-bin
-```
-*(PKGBUILD template and publishing guide live in [`packaging/aur/`](packaging/aur/).)*
+**Option C — Arch Linux / Omarchy (AUR — Coming Soon)**
+- `pufflet-bin` on the AUR is **coming soon**! For now, use the 1-command zero-sudo installer (`Option B`) or the AppImage (`Option A`) — both work out of the box on Arch & Omarchy.
+- *(Want to build a local Arch package today? The `PKGBUILD` template lives in [`packaging/aur/`](packaging/aur/).)*
 
 ---
 
@@ -144,7 +142,7 @@ yay -S pufflet-bin   # or: paru -S pufflet-bin
 Pufflet was built and tested natively on **Omarchy (Hyprland Wayland)** — it just works out of the box:
 
 - **Auto-applied window rules**: On Hyprland 0.53+ (and legacy `< 0.53`), Pufflet automatically detects your version and applies the floating, pinned, borderless, shadow-free, blur-free, click-through `windowrule` rules at runtime via `hyprctl --batch`. **Pufflet never edits your config files.**
-- **Walker Launcher**: After running `bash scripts/install-linux.sh` (or installing `pufflet-bin`), just press `Super + Space` and type **`Pufflet`**.
+- **Walker Launcher**: After running the 1-command installer (`install-linux.sh`), just press `Super + Space` and type **`Pufflet`**.
 - **Wayland / X11 auto-detection**: Pufflet automatically applies `--ozone-platform-hint=auto` on Linux, so double-clicking or launching from a menu always picks the best display backend.
 
 <details>

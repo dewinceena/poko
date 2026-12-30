@@ -105,6 +105,8 @@ bash scripts/install-linux.sh --appimage ./Pufflet-*-linux-*.AppImage
 ```
 Works cleanly on both Wayland and X11, with or without `fuse2` installed.
 
+> **AUR status:** `pufflet-bin` on the AUR is **coming soon**. In the meantime, use the 1-command installer or AppImage above — or build a local Arch package with `makepkg -si` using the template in [`packaging/aur/`](../packaging/aur/).
+
 ---
 
 ### GNOME, KDE Plasma, Sway & X11
