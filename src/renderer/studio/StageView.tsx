@@ -8,12 +8,16 @@ import {
   MapPin,
   Play,
   Plus,
+  RotateCcw,
   Trash2,
   Sliders,
 } from 'lucide-react';
 import type {
   BehaviorMode,
   CompanionAsset,
+  LightingPreset,
+  Model3dStats,
+  ModelQualityPreset,
   PlatformInfo,
   PokopuffState,
   PresenceMode,
@@ -22,8 +26,22 @@ import type {
   TransitionStyle,
 } from '../../shared/types';
 import { evaluateInstancePresence, formatCountdown } from '../../shared/scheduler';
-import { createDefaultStageInstance } from '../../shared/starters';
+import { createDefaultStageInstance, extractCompanionStageDefaults } from '../../shared/starters';
 import { CompanionRenderer } from '../components/CompanionRenderer';
+import { NumericSlider } from '../components/NumericSlider';
+
+const QUALITY_OPTIONS: Array<{ id: ModelQualityPreset; label: string; desc: string }> = [
+  { id: 'auto', label: 'Auto', desc: 'Smartly decimates >45k tris & caps textures for smooth desktop FPS.' },
+  { id: 'eco', label: 'Eco', desc: 'Ultra-light: ≤14k tris, 512px albedo only, 15 FPS default.' },
+  { id: 'balanced', label: 'Balanced', desc: 'High fidelity: ≤55k tris, 1024px PBR textures.' },
+  { id: 'original', label: 'Original', desc: 'Unmodified mesh (adaptive FPS guard still prevents freezing).' },
+];
+
+function formatTris(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 100_000 ? 0 : 1)}k`;
+  return String(n);
+}
 
 interface StageViewProps {
   state: PokopuffState;
@@ -71,6 +89,19 @@ const MOODS: Array<{ id: ProceduralMood; label: string }> = [
   { id: 'curious', label: 'Curious' },
   { id: 'sleepy', label: 'Sleepy' },
   { id: 'spin', label: 'Spin' },
+  { id: 'excited', label: 'Zoomies' },
+  { id: 'dance', label: 'Groove' },
+  { id: 'float', label: 'Float' },
+  { id: 'shy', label: 'Shy' },
+  { id: 'vibing', label: 'Head Bob' },
+];
+
+const LIGHTING_PRESET_OPTIONS: Array<{ id: LightingPreset; label: string }> = [
+  { id: 'warm', label: 'Warm' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'sunset', label: 'Sunset' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'soft', label: 'Soft' },
 ];
 
 const PRESENCE_MODES: Array<{ id: PresenceMode; label: string; desc: string }> = [
@@ -98,14 +129,22 @@ export function StageView({
   const [dragDraft, setDragDraft] = useState<{ id: string; x: number; y: number } | null>(null);
   const [sliderDraft, setSliderDraft] = useState<{ id: string; patch: Partial<StageInstance> } | null>(null);
   const [clipMap, setClipMap] = useState<Record<string, string[]>>({});
+  const [modelStatsMap, setModelStatsMap] = useState<Record<string, Model3dStats>>({});
   const [activeMonitorId, setActiveMonitorId] = useState<string>('primary');
-  const [matteDraft, setMatteDraft] = useState<{ companionId: string; similarity: number } | null>(null);
+  const [matteDraft, setMatteDraft] = useState<{
+    companionId: string;
+    similarity?: number;
+    smoothness?: number;
+  } | null>(null);
   const blueprintRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef({ x: 0.5, y: 0.5 });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSaveRef = useRef<StageInstance | null>(null);
   const matteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingMatteRef = useRef<{ companion: CompanionAsset; similarity: number } | null>(null);
+  const pendingMatteRef = useRef<{
+    companion: CompanionAsset;
+    patch: { similarity?: number; smoothness?: number };
+  } | null>(null);
 
   useEffect(() => {
     const hasScheduled = state.instances.some((i) => i.enabled && i.presence !== 'always');
@@ -131,19 +170,32 @@ export function StageView({
         matteTimerRef.current = null;
       }
       if (pendingMatteRef.current) {
-        const { companion, similarity } = pendingMatteRef.current;
+        const { companion, patch } = pendingMatteRef.current;
         pendingMatteRef.current = null;
         void onUpdateCompanion({
           ...companion,
-          videoMatte: { ...companion.videoMatte, similarity },
+          videoMatte: { ...companion.videoMatte, ...patch },
         });
       }
     };
   }, [onUpsertInstance, onUpdateCompanion]);
 
-  const updateMatteSimilarityDebounced = (companion: CompanionAsset, similarity: number) => {
-    setMatteDraft({ companionId: companion.id, similarity });
-    pendingMatteRef.current = { companion, similarity };
+  const updateMatteDebounced = (
+    companion: CompanionAsset,
+    patch: { similarity?: number; smoothness?: number }
+  ) => {
+    setMatteDraft((prev) => ({
+      companionId: companion.id,
+      ...(prev && prev.companionId === companion.id ? prev : {}),
+      ...patch,
+    }));
+    pendingMatteRef.current = {
+      companion,
+      patch:
+        pendingMatteRef.current && pendingMatteRef.current.companion.id === companion.id
+          ? { ...pendingMatteRef.current.patch, ...patch }
+          : patch,
+    };
     if (matteTimerRef.current) clearTimeout(matteTimerRef.current);
     matteTimerRef.current = setTimeout(() => {
       matteTimerRef.current = null;
@@ -152,12 +204,28 @@ export function StageView({
       if (pending) {
         void onUpdateCompanion({
           ...pending.companion,
-          videoMatte: { ...pending.companion.videoMatte, similarity: pending.similarity },
+          videoMatte: { ...pending.companion.videoMatte, ...pending.patch },
         }).finally(() => {
           setMatteDraft((prev) => (prev && prev.companionId === pending.companion.id ? null : prev));
         });
       }
     }, 120);
+  };
+
+  const commitMatteNow = (
+    companion: CompanionAsset,
+    patch: { similarity?: number; smoothness?: number }
+  ) => {
+    if (matteTimerRef.current) {
+      clearTimeout(matteTimerRef.current);
+      matteTimerRef.current = null;
+    }
+    pendingMatteRef.current = null;
+    setMatteDraft(null);
+    void onUpdateCompanion({
+      ...companion,
+      videoMatte: { ...companion.videoMatte, ...patch },
+    });
   };
 
   const rawSelectedInstance =
@@ -268,7 +336,7 @@ export function StageView({
           <div>
             <h1 className="font-display text-[20px] font-bold tracking-tight">Desktop Stage</h1>
             <p className="text-[12.5px] text-[var(--ink-muted)]">
-              Drag companions directly on the screen blueprint, or click <strong className="font-semibold text-[var(--ink-secondary)]">Drag on Screen</strong> above to place them over your live apps.
+              Drag companions directly on the screen blueprint, or fine-tune exact coordinates, animations, and lighting in the inspector.
             </p>
           </div>
 
@@ -296,7 +364,7 @@ export function StageView({
               Add Companion
             </button>
             {showAddMenu && (
-              <div className="absolute right-0 mt-2 w-60 pokopuff-card p-2 z-30 space-y-1">
+              <div className="absolute right-0 mt-2 w-64 pokopuff-card p-2 z-30 space-y-1 max-h-80 overflow-y-auto pokopuff-scroll">
                 {state.companions.map((c) => (
                   <button
                     key={c.id}
@@ -307,6 +375,7 @@ export function StageView({
                         monitorId: resolvedActiveMonitorId,
                         x: Math.max(14, Math.min(86, 80 - offset)),
                         y: 80,
+                        ...extractCompanionStageDefaults(c),
                       });
                       await onUpsertInstance(inst);
                       onSelectInstance(inst.id);
@@ -435,6 +504,22 @@ export function StageView({
                     maxFps={12}
                     onClipsLoaded={(clips) =>
                       setClipMap((prev) => ({ ...prev, [comp.id]: clips }))
+                    }
+                    onModelStats={(stats) =>
+                      setModelStatsMap((prev) => {
+                        const cur = prev[comp.id];
+                        if (
+                          cur &&
+                          cur.originalTriangles === stats.originalTriangles &&
+                          cur.activeTriangles === stats.activeTriangles &&
+                          cur.optimizedTexturePx === stats.optimizedTexturePx &&
+                          cur.avgRenderMs === stats.avgRenderMs &&
+                          cur.effectiveFps === stats.effectiveFps
+                        ) {
+                          return prev;
+                        }
+                        return { ...prev, [comp.id]: stats };
+                      })
                     }
                   />
                   <div
@@ -622,75 +707,68 @@ export function StageView({
                   </div>
 
                   <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="font-medium text-[var(--ink-secondary)]">Horizontal (X)</span>
-                        <span className="font-mono-num text-[var(--ink-muted)]">
-                          {Math.round(selectedInstance.x)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={5}
-                        max={95}
-                        value={selectedInstance.x}
-                        onChange={(e) => updateSelectedDebounced({ x: Number(e.target.value) })}
-                        className="pokopuff-slider"
-                      />
-                    </div>
+                    <NumericSlider
+                      label="Horizontal (X)"
+                      value={selectedInstance.x}
+                      min={5}
+                      max={95}
+                      step={0.5}
+                      decimals={1}
+                      unit="%"
+                      onChange={(x) => updateSelectedDebounced({ x })}
+                      onCommit={(x) => updateSelected({ x })}
+                    />
 
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="font-medium text-[var(--ink-secondary)]">Vertical (Y)</span>
-                        <span className="font-mono-num text-[var(--ink-muted)]">
-                          {Math.round(selectedInstance.y)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={14}
-                        max={95}
-                        value={selectedInstance.y}
-                        onChange={(e) => updateSelectedDebounced({ y: Number(e.target.value) })}
-                        className="pokopuff-slider"
-                      />
-                    </div>
+                    <NumericSlider
+                      label="Vertical (Y)"
+                      value={selectedInstance.y}
+                      min={14}
+                      max={95}
+                      step={0.5}
+                      decimals={1}
+                      unit="%"
+                      onChange={(y) => updateSelectedDebounced({ y })}
+                      onCommit={(y) => updateSelected({ y })}
+                    />
 
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="font-medium text-[var(--ink-secondary)]">Size / Scale</span>
-                        <span className="font-mono-num text-[var(--ink-muted)]">
-                          {selectedInstance.scale.toFixed(2)}×
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.45}
-                        max={2.2}
-                        step={0.05}
-                        value={selectedInstance.scale}
-                        onChange={(e) => updateSelectedDebounced({ scale: Number(e.target.value) })}
-                        className="pokopuff-slider"
-                      />
-                    </div>
+                    <NumericSlider
+                      label="Size / Scale"
+                      value={selectedInstance.scale}
+                      min={0.35}
+                      max={2.5}
+                      step={0.05}
+                      decimals={2}
+                      unit="×"
+                      resetValue={1}
+                      onChange={(scale) => updateSelectedDebounced({ scale })}
+                      onCommit={(scale) => updateSelected({ scale })}
+                    />
 
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="font-medium text-[var(--ink-secondary)]">Opacity</span>
-                        <span className="font-mono-num text-[var(--ink-muted)]">
-                          {Math.round(selectedInstance.opacity * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.25}
-                        max={1}
-                        step={0.05}
-                        value={selectedInstance.opacity}
-                        onChange={(e) => updateSelectedDebounced({ opacity: Number(e.target.value) })}
-                        className="pokopuff-slider"
-                      />
-                    </div>
+                    <NumericSlider
+                      label="Opacity"
+                      value={selectedInstance.opacity}
+                      min={0.2}
+                      max={1}
+                      step={0.01}
+                      displayMultiplier={100}
+                      decimals={0}
+                      unit="%"
+                      resetValue={1}
+                      onChange={(opacity) => updateSelectedDebounced({ opacity })}
+                      onCommit={(opacity) => updateSelected({ opacity })}
+                    />
+
+                    <NumericSlider
+                      label="Layer (Z-Index)"
+                      value={selectedInstance.zIndex}
+                      min={1}
+                      max={100}
+                      step={1}
+                      decimals={0}
+                      resetValue={10}
+                      onChange={(zIndex) => updateSelectedDebounced({ zIndex: Math.round(zIndex) })}
+                      onCommit={(zIndex) => updateSelected({ zIndex: Math.round(zIndex) })}
+                    />
                   </div>
 
                   <button
@@ -732,6 +810,22 @@ export function StageView({
                         );
                       })}
                     </div>
+                    {(selectedInstance.behavior === 'patrol' || selectedInstance.behavior === 'roam') && (
+                      <div className="pt-2">
+                        <NumericSlider
+                          label={selectedInstance.behavior === 'patrol' ? 'Patrol Range' : 'Roam Range'}
+                          value={selectedInstance.motionRangePx ?? 135}
+                          min={40}
+                          max={360}
+                          step={5}
+                          decimals={0}
+                          unit="px"
+                          resetValue={135}
+                          onChange={(v) => updateSelectedDebounced({ motionRangePx: Math.round(v) })}
+                          onCommit={(v) => updateSelected({ motionRangePx: Math.round(v) })}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -743,7 +837,7 @@ export function StageView({
                         <button
                           key={m.id}
                           onClick={() => updateSelected({ proceduralMood: m.id })}
-                          className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold border cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold border cursor-pointer ${
                             selectedInstance.proceduralMood === m.id
                               ? 'bg-[var(--accent-persimmon)] text-white border-[var(--accent-persimmon-deep)]'
                               : 'bg-[var(--bg-sunken)] text-[var(--ink-secondary)] border-[var(--border-subtle)]'
@@ -784,7 +878,7 @@ export function StageView({
 
                   {/* Video matte selector */}
                   {selectedCompanion.kind === 'video' && (
-                    <div className="space-y-2 p-3 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                    <div className="space-y-3 p-3 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
                       <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                         Video Overlay Mode
                       </label>
@@ -809,36 +903,453 @@ export function StageView({
                         ))}
                       </div>
                       {selectedCompanion.videoMatte.mode === 'chroma' && (
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex justify-between text-[11px]">
-                            <span className="text-[var(--ink-secondary)]">Key Tolerance</span>
-                            <span className="font-mono-num text-[var(--ink-muted)]">
-                              {Math.round(
-                                (matteDraft?.companionId === selectedCompanion.id
-                                  ? matteDraft.similarity
-                                  : (selectedCompanion.videoMatte.similarity ?? 0.24)) * 100
-                              )}%
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0.05}
-                            max={0.55}
-                            step={0.01}
+                        <div className="space-y-2.5 pt-1">
+                          <NumericSlider
+                            label="Key Tolerance"
                             value={
-                              matteDraft?.companionId === selectedCompanion.id
+                              matteDraft?.companionId === selectedCompanion.id &&
+                              matteDraft.similarity !== undefined
                                 ? matteDraft.similarity
                                 : (selectedCompanion.videoMatte.similarity ?? 0.24)
                             }
-                            onChange={(e) =>
-                              updateMatteSimilarityDebounced(selectedCompanion, Number(e.target.value))
+                            min={0.05}
+                            max={0.55}
+                            step={0.01}
+                            displayMultiplier={100}
+                            decimals={0}
+                            unit="%"
+                            resetValue={0.24}
+                            onChange={(similarity) =>
+                              updateMatteDebounced(selectedCompanion, { similarity })
                             }
-                            className="pokopuff-slider"
+                            onCommit={(similarity) =>
+                              commitMatteNow(selectedCompanion, { similarity })
+                            }
+                          />
+                          <NumericSlider
+                            label="Key Smoothness"
+                            value={
+                              matteDraft?.companionId === selectedCompanion.id &&
+                              matteDraft.smoothness !== undefined
+                                ? matteDraft.smoothness
+                                : (selectedCompanion.videoMatte.smoothness ?? 0.08)
+                            }
+                            min={0.01}
+                            max={0.35}
+                            step={0.01}
+                            displayMultiplier={100}
+                            decimals={0}
+                            unit="%"
+                            resetValue={0.08}
+                            onChange={(smoothness) =>
+                              updateMatteDebounced(selectedCompanion, { smoothness })
+                            }
+                            onCommit={(smoothness) =>
+                              commitMatteNow(selectedCompanion, { smoothness })
+                            }
                           />
                         </div>
                       )}
+                      <NumericSlider
+                        label="Video Speed"
+                        value={selectedInstance.playbackRate ?? 1}
+                        min={0.25}
+                        max={2.5}
+                        step={0.05}
+                        decimals={2}
+                        unit="×"
+                        resetValue={1}
+                        onChange={(playbackRate) => updateSelectedDebounced({ playbackRate })}
+                        onCommit={(playbackRate) => updateSelected({ playbackRate })}
+                      />
                     </div>
                   )}
+
+                  {/* Animation Tuning */}
+                  <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                        Animation Tuning
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSelected({
+                            energy: 1,
+                            bounceAmplitude: 1,
+                            swayAmplitude: 1,
+                            breathAmplitude: 1,
+                            clipSpeed: 1,
+                            idleMotionOn3d: true,
+                            rotationYDeg: 0,
+                            rotationXDeg: 0,
+                            rotationZDeg: 0,
+                            modelZoom: 1,
+                            modelOffsetY: 0,
+                            targetFps: 0,
+                            autoSpinSpeed: 0,
+                            lightingPreset: 'warm',
+                            showShadow: true,
+                            playbackRate: 1,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--ink-muted)] hover:text-[var(--accent-persimmon)] cursor-pointer"
+                        title="Reset animation & 3D settings"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Reset
+                      </button>
+                    </div>
+
+                    <NumericSlider
+                      label="Energy / Speed"
+                      value={selectedInstance.energy}
+                      min={0.2}
+                      max={2.5}
+                      step={0.05}
+                      decimals={2}
+                      unit="×"
+                      resetValue={1}
+                      onChange={(energy) => updateSelectedDebounced({ energy })}
+                      onCommit={(energy) => updateSelected({ energy })}
+                    />
+                    <NumericSlider
+                      label="Bounce Height"
+                      value={selectedInstance.bounceAmplitude ?? 1}
+                      min={0}
+                      max={2}
+                      step={0.05}
+                      decimals={2}
+                      unit="×"
+                      resetValue={1}
+                      onChange={(bounceAmplitude) => updateSelectedDebounced({ bounceAmplitude })}
+                      onCommit={(bounceAmplitude) => updateSelected({ bounceAmplitude })}
+                    />
+                    <NumericSlider
+                      label="Sway / Tilt"
+                      value={selectedInstance.swayAmplitude ?? 1}
+                      min={0}
+                      max={2}
+                      step={0.05}
+                      decimals={2}
+                      unit="×"
+                      resetValue={1}
+                      onChange={(swayAmplitude) => updateSelectedDebounced({ swayAmplitude })}
+                      onCommit={(swayAmplitude) => updateSelected({ swayAmplitude })}
+                    />
+                    <NumericSlider
+                      label="Breathing"
+                      value={selectedInstance.breathAmplitude ?? 1}
+                      min={0}
+                      max={2}
+                      step={0.05}
+                      decimals={2}
+                      unit="×"
+                      resetValue={1}
+                      onChange={(breathAmplitude) => updateSelectedDebounced({ breathAmplitude })}
+                      onCommit={(breathAmplitude) => updateSelected({ breathAmplitude })}
+                    />
+
+                    {selectedCompanion.kind === 'model3d' &&
+                      (clipMap[selectedCompanion.id]?.length ||
+                        selectedCompanion.model3dMeta?.clipNames?.length ||
+                        0) > 0 && (
+                        <NumericSlider
+                          label="3D Clip Speed"
+                          value={selectedInstance.clipSpeed ?? 1}
+                          min={0.2}
+                          max={2.5}
+                          step={0.05}
+                          decimals={2}
+                          unit="×"
+                          resetValue={1}
+                          onChange={(clipSpeed) => updateSelectedDebounced({ clipSpeed })}
+                          onCommit={(clipSpeed) => updateSelected({ clipSpeed })}
+                        />
+                      )}
+
+                    {(selectedCompanion.kind === 'model3d' ||
+                      selectedCompanion.kind === 'procedural3d') && (
+                      <label className="flex items-center justify-between pt-0.5 text-[12px] font-medium text-[var(--ink-secondary)] cursor-pointer">
+                        <span>Pokopuff 3D Life Motion</span>
+                        <input
+                          type="checkbox"
+                          checked={selectedInstance.idleMotionOn3d ?? true}
+                          onChange={(e) => updateSelected({ idleMotionOn3d: e.target.checked })}
+                          className="accent-[var(--accent-persimmon)] w-4 h-4"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {/* 3D Model Orientation & Lighting */}
+                  {(selectedCompanion.kind === 'model3d' ||
+                    selectedCompanion.kind === 'procedural3d') && (
+                    <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                      <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                        3D Orientation &amp; Lighting
+                      </label>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                          Quick Orient
+                        </span>
+                        <div className="grid grid-cols-4 gap-1">
+                          {(
+                            [
+                              { label: 'Front', yaw: 0 },
+                              { label: 'Right', yaw: 90 },
+                              { label: 'Back', yaw: 180 },
+                              { label: 'Left', yaw: -90 },
+                            ] as const
+                          ).map((p) => (
+                            <button
+                              key={p.label}
+                              type="button"
+                              onClick={() => updateSelected({ rotationYDeg: p.yaw })}
+                              className={`py-1 rounded-lg text-[10.5px] font-semibold border cursor-pointer ${
+                                Math.round(selectedInstance.rotationYDeg ?? 0) === p.yaw
+                                  ? 'bg-[var(--bg-surface)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                                  : 'bg-[var(--bg-surface)]/55 border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateSelected({ rotationXDeg: -90 })}
+                            className="py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                            title="Stand up Z-up models (-90° X)"
+                          >
+                            Stand Up
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateSelected({ rotationXDeg: 90 })}
+                            className="py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                            title="Tilt forward (+90° X)"
+                          >
+                            Tilt +90°
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelected({
+                                rotationZDeg: (selectedInstance.rotationZDeg ?? 0) === 180 ? 0 : 180,
+                              })
+                            }
+                            className="py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                            title="Flip upside down (180° Z)"
+                          >
+                            Flip Z
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelected({
+                                rotationYDeg: 0,
+                                rotationXDeg: 0,
+                                rotationZDeg: 0,
+                                modelZoom: 1,
+                                modelOffsetY: 0,
+                              })
+                            }
+                            className="py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 text-[var(--ink-muted)] hover:text-[var(--accent-persimmon)] cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      </div>
+
+                      <NumericSlider
+                        label="Facing (Yaw Y)"
+                        value={selectedInstance.rotationYDeg ?? 0}
+                        min={-180}
+                        max={180}
+                        step={1}
+                        decimals={0}
+                        unit="°"
+                        resetValue={0}
+                        onChange={(rotationYDeg) => updateSelectedDebounced({ rotationYDeg })}
+                        onCommit={(rotationYDeg) => updateSelected({ rotationYDeg })}
+                      />
+                      <NumericSlider
+                        label="Tilt (Pitch X)"
+                        value={selectedInstance.rotationXDeg ?? 0}
+                        min={-180}
+                        max={180}
+                        step={1}
+                        decimals={0}
+                        unit="°"
+                        resetValue={0}
+                        onChange={(rotationXDeg) => updateSelectedDebounced({ rotationXDeg })}
+                        onCommit={(rotationXDeg) => updateSelected({ rotationXDeg })}
+                      />
+                      <NumericSlider
+                        label="Roll (Z)"
+                        value={selectedInstance.rotationZDeg ?? 0}
+                        min={-180}
+                        max={180}
+                        step={1}
+                        decimals={0}
+                        unit="°"
+                        resetValue={0}
+                        onChange={(rotationZDeg) => updateSelectedDebounced({ rotationZDeg })}
+                        onCommit={(rotationZDeg) => updateSelected({ rotationZDeg })}
+                      />
+                      <NumericSlider
+                        label="Model Zoom"
+                        value={selectedInstance.modelZoom ?? 1}
+                        min={0.5}
+                        max={1.8}
+                        step={0.05}
+                        decimals={2}
+                        unit="×"
+                        resetValue={1}
+                        onChange={(modelZoom) => updateSelectedDebounced({ modelZoom })}
+                        onCommit={(modelZoom) => updateSelected({ modelZoom })}
+                      />
+                      <NumericSlider
+                        label="Height Offset"
+                        value={selectedInstance.modelOffsetY ?? 0}
+                        min={-0.6}
+                        max={0.6}
+                        step={0.02}
+                        decimals={2}
+                        resetValue={0}
+                        onChange={(modelOffsetY) => updateSelectedDebounced({ modelOffsetY })}
+                        onCommit={(modelOffsetY) => updateSelected({ modelOffsetY })}
+                      />
+                      <NumericSlider
+                        label="Turntable Spin"
+                        value={selectedInstance.autoSpinSpeed ?? 0}
+                        min={-3}
+                        max={3}
+                        step={0.1}
+                        decimals={1}
+                        unit="×"
+                        resetValue={0}
+                        onChange={(autoSpinSpeed) => updateSelectedDebounced({ autoSpinSpeed })}
+                        onCommit={(autoSpinSpeed) => updateSelected({ autoSpinSpeed })}
+                      />
+
+                      <div className="space-y-1.5">
+                        <span className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                          Lighting Mood
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {LIGHTING_PRESET_OPTIONS.map((lp) => (
+                            <button
+                              key={lp.id}
+                              type="button"
+                              onClick={() => updateSelected({ lightingPreset: lp.id })}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                                (selectedInstance.lightingPreset ?? 'warm') === lp.id
+                                  ? 'bg-[var(--bg-surface)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                                  : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {lp.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <label className="flex items-center justify-between text-[12px] font-medium text-[var(--ink-secondary)] cursor-pointer">
+                        <span>Ground Shadow</span>
+                        <input
+                          type="checkbox"
+                          checked={selectedInstance.showShadow ?? true}
+                          onChange={(e) => updateSelected({ showShadow: e.target.checked })}
+                          className="accent-[var(--accent-persimmon)] w-4 h-4"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {/* 3D Performance & Optimization (for GLB models) */}
+                  {selectedCompanion.kind === 'model3d' && (() => {
+                    const stats = modelStatsMap[selectedCompanion.id];
+                    const activeQuality = selectedInstance.modelQuality ?? 'auto';
+                    const activeQualityInfo =
+                      QUALITY_OPTIONS.find((q) => q.id === activeQuality) ?? QUALITY_OPTIONS[0];
+                    return (
+                      <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                            Performance &amp; Quality
+                          </label>
+                          {stats?.wasOptimized && (
+                            <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--accent-sage-soft)] text-[var(--accent-sage)] font-semibold">
+                              Optimized
+                            </span>
+                          )}
+                        </div>
+
+                        {stats && (
+                          <div className="flex flex-wrap gap-1.5 text-[10.5px] font-mono-num">
+                            <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                              {stats.activeTriangles < stats.originalTriangles
+                                ? `${formatTris(stats.originalTriangles)} → ${formatTris(stats.activeTriangles)} tris`
+                                : `${formatTris(stats.activeTriangles)} tris`}
+                            </span>
+                            {stats.maxTexturePx > 0 && (
+                              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                                {stats.optimizedTexturePx < stats.maxTexturePx
+                                  ? `${stats.maxTexturePx} → ${stats.optimizedTexturePx}px tex`
+                                  : `${stats.optimizedTexturePx}px tex`}
+                              </span>
+                            )}
+                            {stats.avgRenderMs !== undefined && (
+                              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink-muted)]">
+                                {stats.avgRenderMs}ms · {stats.effectiveFps} FPS
+                              </span>
+                            )}
+                            {stats.skinned && (
+                              <span className="px-2 py-0.5 rounded-md bg-[var(--accent-cobalt-soft)] text-[var(--accent-cobalt)] font-semibold">
+                                Rigged
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-4 gap-1">
+                          {QUALITY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateSelected({ modelQuality: opt.id })}
+                              className={`py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                                activeQuality === opt.id
+                                  ? 'bg-[var(--bg-surface)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                                  : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+                          {activeQualityInfo.desc}
+                        </p>
+
+                        <NumericSlider
+                          label="FPS Cap (0 = Auto)"
+                          value={selectedInstance.targetFps ?? 0}
+                          min={0}
+                          max={60}
+                          step={1}
+                          decimals={0}
+                          resetValue={0}
+                          onChange={(v) => updateSelectedDebounced({ targetFps: Math.round(v) })}
+                          onCommit={(v) => updateSelected({ targetFps: Math.round(v) })}
+                        />
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-2">
                     <label className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -859,24 +1370,6 @@ export function StageView({
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-[12px]">
-                      <span className="font-medium text-[var(--ink-secondary)]">Energy / Speed</span>
-                      <span className="font-mono-num text-[var(--ink-muted)]">
-                        {selectedInstance.energy.toFixed(1)}×
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.3}
-                      max={1.8}
-                      step={0.1}
-                      value={selectedInstance.energy}
-                      onChange={(e) => updateSelectedDebounced({ energy: Number(e.target.value) })}
-                      className="pokopuff-slider"
-                    />
                   </div>
                 </>
               )}
@@ -908,46 +1401,34 @@ export function StageView({
 
                   {selectedInstance.presence === 'peekaboo' && (
                     <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[12px]">
-                          <span>Pop in every</span>
-                          <span className="font-mono-num font-semibold">
-                            {selectedInstance.peekEveryMinutes < 1
-                              ? `${Math.round(selectedInstance.peekEveryMinutes * 60)}s`
-                              : `${selectedInstance.peekEveryMinutes} min`}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0.25}
-                          max={30}
-                          step={0.25}
-                          value={selectedInstance.peekEveryMinutes}
-                          onChange={(e) =>
-                            updateSelectedDebounced({ peekEveryMinutes: Number(e.target.value) })
-                          }
-                          className="pokopuff-slider"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[12px]">
-                          <span>Stay visible for</span>
-                          <span className="font-mono-num font-semibold">
-                            {selectedInstance.peekDurationSeconds}s
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={3}
-                          max={60}
-                          step={1}
-                          value={selectedInstance.peekDurationSeconds}
-                          onChange={(e) =>
-                            updateSelectedDebounced({ peekDurationSeconds: Number(e.target.value) })
-                          }
-                          className="pokopuff-slider"
-                        />
-                      </div>
+                      <NumericSlider
+                        label="Pop in every"
+                        value={selectedInstance.peekEveryMinutes}
+                        min={0.25}
+                        max={60}
+                        step={0.25}
+                        decimals={2}
+                        unit="min"
+                        resetValue={0.5}
+                        onChange={(peekEveryMinutes) => updateSelectedDebounced({ peekEveryMinutes })}
+                        onCommit={(peekEveryMinutes) => updateSelected({ peekEveryMinutes })}
+                      />
+                      <NumericSlider
+                        label="Stay visible for"
+                        value={selectedInstance.peekDurationSeconds}
+                        min={3}
+                        max={120}
+                        step={1}
+                        decimals={0}
+                        unit="s"
+                        resetValue={10}
+                        onChange={(peekDurationSeconds) =>
+                          updateSelectedDebounced({ peekDurationSeconds: Math.round(peekDurationSeconds) })
+                        }
+                        onCommit={(peekDurationSeconds) =>
+                          updateSelected({ peekDurationSeconds: Math.round(peekDurationSeconds) })
+                        }
+                      />
                     </div>
                   )}
 
@@ -980,25 +1461,22 @@ export function StageView({
 
                   {selectedInstance.presence === 'break_reminder' && (
                     <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[12px]">
-                          <span>Remind every</span>
-                          <span className="font-mono-num font-semibold">
-                            {selectedInstance.breakEveryMinutes} min
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={5}
-                          max={120}
-                          step={5}
-                          value={selectedInstance.breakEveryMinutes}
-                          onChange={(e) =>
-                            updateSelectedDebounced({ breakEveryMinutes: Number(e.target.value) })
-                          }
-                          className="pokopuff-slider"
-                        />
-                      </div>
+                      <NumericSlider
+                        label="Remind every"
+                        value={selectedInstance.breakEveryMinutes}
+                        min={5}
+                        max={180}
+                        step={5}
+                        decimals={0}
+                        unit="min"
+                        resetValue={45}
+                        onChange={(breakEveryMinutes) =>
+                          updateSelectedDebounced({ breakEveryMinutes: Math.round(breakEveryMinutes) })
+                        }
+                        onCommit={(breakEveryMinutes) =>
+                          updateSelected({ breakEveryMinutes: Math.round(breakEveryMinutes) })
+                        }
+                      />
                       <div className="space-y-1">
                         <label className="text-[11.5px] font-semibold text-[var(--ink-muted)]">
                           Speech Bubble Note

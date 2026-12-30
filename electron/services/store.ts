@@ -1,7 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AppSettings, CompanionAsset, PokopuffState, StageInstance } from '../../src/shared/types';
-import { DEFAULT_SETTINGS, createDefaultStageInstance, createInitialState, createStarterCompanions } from '../../src/shared/starters';
+import type { AppSettings, CompanionAsset, LightingPreset, ModelQualityPreset, PokopuffState, StageInstance } from '../../src/shared/types';
+import { DEFAULT_SETTINGS, createDefaultStageInstance, createInitialState, createStarterCompanions, extractCompanionStageDefaults } from '../../src/shared/starters';
+
+const VALID_LIGHTING_PRESETS = new Set<LightingPreset>(['warm', 'studio', 'sunset', 'neon', 'soft']);
+const VALID_MODEL_QUALITIES = new Set<ModelQualityPreset>(['auto', 'eco', 'balanced', 'original']);
+
+function clampNum(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
 
 export function normalizeState(raw: unknown): PokopuffState {
   const fallback = createInitialState();
@@ -38,9 +47,17 @@ export function normalizeState(raw: unknown): PokopuffState {
     ? obj.companions.filter((c): c is CompanionAsset => Boolean(c && c.id && c.name && c.assetUrl))
     : [];
 
-  // Always ensure starter companions exist if the library is completely empty.
+  // Always ensure all built-in starter companions are available without losing custom pets.
+  const builtInStarters = createStarterCompanions();
   if (companions.length === 0) {
-    companions = createStarterCompanions();
+    companions = builtInStarters;
+  } else {
+    const existingIds = new Set(companions.map((c) => c.id));
+    for (const starter of builtInStarters) {
+      if (!existingIds.has(starter.id)) {
+        companions.push(starter);
+      }
+    }
   }
 
   const companionIds = new Set(companions.map((c) => c.id));
@@ -50,11 +67,35 @@ export function normalizeState(raw: unknown): PokopuffState {
         .map((inst) => ({
           ...createDefaultStageInstance(inst.companionId),
           ...inst,
-          x: Math.max(0, Math.min(100, Number(inst.x ?? 84))),
-          y: Math.max(0, Math.min(100, Number(inst.y ?? 80))),
-          scale: Math.max(0.4, Math.min(2.5, Number(inst.scale ?? 1))),
-          opacity: Math.max(0.2, Math.min(1, Number(inst.opacity ?? 1))),
-          energy: Math.max(0.2, Math.min(1.8, Number(inst.energy ?? 1))),
+          x: clampNum(inst.x, 84, 0, 100),
+          y: clampNum(inst.y, 80, 0, 100),
+          scale: clampNum(inst.scale, 1, 0.35, 2.5),
+          opacity: clampNum(inst.opacity, 1, 0.2, 1),
+          zIndex: Math.round(clampNum(inst.zIndex, 10, 1, 100)),
+          energy: clampNum(inst.energy, 1, 0.2, 2.5),
+          bounceAmplitude: clampNum(inst.bounceAmplitude, 1, 0, 2),
+          swayAmplitude: clampNum(inst.swayAmplitude, 1, 0, 2),
+          breathAmplitude: clampNum(inst.breathAmplitude, 1, 0, 2),
+          rotationYDeg: clampNum(inst.rotationYDeg, 0, -180, 180),
+          rotationXDeg: clampNum(inst.rotationXDeg, 0, -180, 180),
+          rotationZDeg: clampNum(inst.rotationZDeg, 0, -180, 180),
+          modelZoom: clampNum(inst.modelZoom, 1, 0.5, 1.8),
+          modelOffsetY: clampNum(inst.modelOffsetY, 0, -0.6, 0.6),
+          modelQuality:
+            inst.modelQuality && VALID_MODEL_QUALITIES.has(inst.modelQuality)
+              ? inst.modelQuality
+              : 'auto',
+          targetFps: Math.round(clampNum(inst.targetFps, 0, 0, 60)),
+          autoSpinSpeed: clampNum(inst.autoSpinSpeed, 0, -3, 3),
+          clipSpeed: clampNum(inst.clipSpeed, 1, 0.2, 2.5),
+          idleMotionOn3d: typeof inst.idleMotionOn3d === 'boolean' ? inst.idleMotionOn3d : true,
+          lightingPreset:
+            inst.lightingPreset && VALID_LIGHTING_PRESETS.has(inst.lightingPreset)
+              ? inst.lightingPreset
+              : 'warm',
+          showShadow: typeof inst.showShadow === 'boolean' ? inst.showShadow : true,
+          motionRangePx: Math.round(clampNum(inst.motionRangePx, 135, 40, 360)),
+          playbackRate: clampNum(inst.playbackRate, 1, 0.25, 2.5),
         }))
     : [];
 
@@ -178,6 +219,7 @@ export class PokopuffStore {
           x: Math.max(15, Math.min(88, 84 - offset)),
           y: 80,
           behavior: companion.kind === 'video' ? 'perch' : 'perch',
+          ...extractCompanionStageDefaults(companion),
         })
       );
     }

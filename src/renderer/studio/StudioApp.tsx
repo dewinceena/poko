@@ -4,7 +4,6 @@ import {
   Grid2x2,
   Loader2,
   Minimize2,
-  Move,
   Plus,
   Power,
   Settings,
@@ -179,12 +178,6 @@ export function StudioApp() {
     refreshPlatformInfo();
   };
 
-  const handleToggleDragOnScreen = async () => {
-    const next = await pokopuffApi.setOverlayInteractive(!state.settings.overlayInteractive);
-    setState(next);
-    refreshPlatformInfo();
-  };
-
   const handleCompanionCreated = async (companion: CompanionAsset, autoStage = true) => {
     const next = await pokopuffApi.addCompanion(companion, autoStage);
     setState(next);
@@ -210,7 +203,6 @@ export function StudioApp() {
 
   const hasFalKey = Boolean(state.settings.falApiKey || platformInfo?.hasEnvFalKey);
   const overlayOn = state.settings.overlayEnabled;
-  const dragOn = state.settings.overlayInteractive;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-hidden">
@@ -277,19 +269,6 @@ export function StudioApp() {
               Ready: {jobState.previewAsset.name}
             </button>
           )}
-
-          <button
-            onClick={handleToggleDragOnScreen}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] text-[12.5px] font-semibold border cursor-pointer transition ${
-              dragOn
-                ? 'bg-[var(--accent-cobalt-soft)] text-[var(--accent-cobalt)] border-[var(--accent-cobalt)]'
-                : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-strong)] hover:bg-[var(--bg-sunken)]'
-            }`}
-            title="Temporarily unlock overlay to drag or corner-snap pets (Esc or click outside to lock back to click-through sticker mode)"
-          >
-            <Move className="w-3.5 h-3.5" />
-            {dragOn ? 'Dragging Live' : 'Drag on Screen'}
-          </button>
 
           <button
             onClick={handleToggleOverlay}
@@ -381,11 +360,14 @@ export function StudioApp() {
                   await handleUpsertInstance({ ...existing, enabled: true });
                 }
               } else {
-                const { createDefaultStageInstance } = await import('../../shared/starters');
+                const { createDefaultStageInstance, extractCompanionStageDefaults } = await import(
+                  '../../shared/starters'
+                );
                 const offset = (state.instances.length % 4) * 14;
                 const inst = createDefaultStageInstance(companionId, {
                   x: Math.max(14, Math.min(86, 82 - offset)),
                   y: 80,
+                  ...extractCompanionStageDefaults(target),
                 });
                 await handleUpsertInstance(inst);
                 setSelectedInstanceId(inst.id);

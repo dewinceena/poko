@@ -4,9 +4,12 @@ import {
   FAL_BG_IMAGE_MODEL,
   FAL_BG_VIDEO_MODEL,
   FAL_RIG_MODEL,
+  build3dModelInput,
+  buildIsolationInput,
   extractGlbUrl,
   extractImageUrl,
   extractVideoUrl,
+  normalizeFalApiKey,
 } from '../../src/shared/falParsers';
 import type {
   CompanionAsset,
@@ -70,7 +73,7 @@ export class FalService {
   }
 
   private ensureClient(): string {
-    const key = this.getApiKey();
+    const key = normalizeFalApiKey(this.getApiKey());
     if (!key) {
       throw new Error(
         'No fal.ai API key found. Add your key in Settings (or set the FAL_KEY environment variable).'
@@ -107,29 +110,63 @@ export class FalService {
   }
 
   async testKey(overrideKey?: string): Promise<{ ok: boolean; message: string }> {
-    const key = (overrideKey ?? this.getApiKey()).trim();
+    const key = normalizeFalApiKey(overrideKey?.trim() || this.getApiKey());
     if (!key) {
       return { ok: false, message: 'Enter a fal.ai API key first.' };
     }
     try {
-      const res = await fetch('https://queue.fal.run/fal-ai/birefnet/v2/requests/healthcheck', {
-        method: 'GET',
-        headers: { Authorization: `Key ${key}` },
-      });
+      const res = await fetch(
+        'https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Key ${key}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            content_type: 'image/png',
+            file_name: 'pokopuff-auth-check.png',
+          }),
+          signal: AbortSignal.timeout(12000),
+        }
+      );
+      if (res.ok) {
+        return { ok: true, message: 'Connected! Key verified with fal.ai.' };
+      }
       if (res.status === 401 || res.status === 403) {
-        return { ok: false, message: 'Key rejected by fal.ai (401/403). Double-check the token.' };
+        return {
+          ok: false,
+          message:
+            'Key rejected by fal.ai (401/403). Check that your key is active and copied completely.',
+        };
       }
       if (res.status === 429) {
         return { ok: false, message: 'Rate limited by fal.ai (429). Try again shortly.' };
       }
-      if (res.status >= 500) {
-        return { ok: false, message: `fal.ai returned server error (${res.status}).` };
+
+      const fallbackRes = await fetch('https://api.fal.ai/v1/models?limit=1', {
+        method: 'GET',
+        headers: { Authorization: `Key ${key}` },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (fallbackRes.ok) {
+        return { ok: true, message: 'Connected! Key verified with fal.ai.' };
       }
-      if (res.ok || res.status === 404 || res.status === 422) {
-        return { ok: true, message: 'Key accepted by fal.ai.' };
+      if (fallbackRes.status === 401 || fallbackRes.status === 403) {
+        return {
+          ok: false,
+          message:
+            'Key rejected by fal.ai (401/403). Check that your key is active and copied completely.',
+        };
       }
-      return { ok: false, message: `Unexpected fal.ai response (${res.status}).` };
+      return {
+        ok: false,
+        message: `fal.ai returned HTTP ${fallbackRes.status} during verification.`,
+      };
     } catch (err) {
+      if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
+        return { ok: false, message: 'Connection timed out reaching fal.ai.' };
+      }
       const msg = err instanceof Error ? err.message : String(err);
       return { ok: false, message: `Network check failed: ${msg}` };
     }
@@ -159,14 +196,11 @@ export class FalService {
 
       this.throwIfAborted(signal);
       const modelId = req.modelId || FAL_BG_IMAGE_MODEL;
-      emit('generating', 'Cutting out subject with BiRefNet...', 35, `Running ${modelId}`);
+      const modelLabel = modelId.includes('bria') ? 'Bria RMBG 2.0' : 'BiRefNet v2 Heavy';
+      emit('generating', `Cutting out subject with ${modelLabel}...`, 35, `Running ${modelId}`);
 
       const result = await fal.subscribe(modelId, {
-        input: {
-          image_url: imageUrl,
-          model: 'General Use (Light)',
-          refine_foreground: true,
-        },
+        input: buildIsolationInput(modelId, imageUrl),
         logs: true,
         onQueueUpdate: (update) => {
           if (signal.aborted) return;
@@ -182,7 +216,7 @@ export class FalService {
       this.throwIfAborted(signal);
       const outUrl = extractImageUrl(result.data);
       if (!outUrl) {
-        throw new Error('BiRefNet completed but no output image URL was returned.');
+        throw new Error(`${modelLabel} completed but no output image URL was returned.`);
       }
 
       emit('downloading', 'Saving transparent cutout locally...', 85);
@@ -202,7 +236,7 @@ export class FalService {
       };
 
       emit('done', 'Cutout companion ready!', 100);
-      return { companion, notes: ['Created HD transparent cutout via fal-ai/birefnet/v2.'] };
+      return { companion, notes: [`Created HD transparent cutout via ${modelId}.`] };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       emit('error', err instanceof FalJobCancelledError ? 'Cancelled' : 'Cutout failed', 100, msg, msg);
@@ -376,23 +410,88 @@ export class FalService {
         uploadedUrls.push(await this.uploadAssetToFal(localUrl));
       }
 
-      this.throwIfAborted(signal);
-      emit('generating', 'Sculpting 3D mesh & PBR textures...', 28, `Running ${req.modelId}`);
+      let sculptingUrls = [...uploadedUrls];
+      let localThumbnailUrl = req.imageAssetUrls[0];
 
-      const isHunyuan = req.modelId.includes('hunyuan');
-      const inputPayload: Record<string, unknown> = isHunyuan
-        ? {
-            input_image_url: uploadedUrls[0],
-            image_url: uploadedUrls[0],
-            ...(uploadedUrls[1] ? { back_image_url: uploadedUrls[1] } : {}),
-            ...(uploadedUrls[2] ? { left_image_url: uploadedUrls[2] } : {}),
-            ...(uploadedUrls[3] ? { right_image_url: uploadedUrls[3] } : {}),
+      if (req.isolateSubject !== false && req.isolationModel !== 'none') {
+        const isolationModel = req.isolationModel || FAL_BG_IMAGE_MODEL;
+        const isoLabel = isolationModel.includes('bria') ? 'Bria RMBG 2.0' : 'BiRefNet v2 Heavy';
+        this.throwIfAborted(signal);
+        emit(
+          'matting',
+          'Isolating subject & cleaning edges before 3D...',
+          16,
+          `Running ${isolationModel} (${isoLabel})`
+        );
+
+        const isolatedUrls: string[] = [];
+        let isolatedCount = 0;
+        for (let idx = 0; idx < uploadedUrls.length; idx++) {
+          this.throwIfAborted(signal);
+          const url = uploadedUrls[idx];
+          try {
+            const isoRes = await fal.subscribe(isolationModel, {
+              input: buildIsolationInput(isolationModel, url),
+              logs: true,
+              onQueueUpdate: (update) => {
+                if (signal.aborted) return;
+                const msgs = getQueueLogs(update);
+                if (update.status === 'IN_PROGRESS') {
+                  const pct = Math.min(29, 18 + Math.round(((idx + 0.5) / uploadedUrls.length) * 11));
+                  emit(
+                    'matting',
+                    `Detecting clean edges (${idx + 1}/${uploadedUrls.length})...`,
+                    pct,
+                    msgs[msgs.length - 1]
+                  );
+                }
+              },
+            });
+            this.throwIfAborted(signal);
+            const isoUrl = extractImageUrl(isoRes.data);
+            if (isoUrl) {
+              isolatedUrls.push(isoUrl);
+              isolatedCount++;
+              if (idx === 0) {
+                try {
+                  const savedThumb = await this.library.downloadRemoteFile(
+                    isoUrl,
+                    `${req.name}-isolated`,
+                    '.png'
+                  );
+                  localThumbnailUrl = savedThumb.assetUrl;
+                } catch {
+                  localThumbnailUrl = req.imageAssetUrls[0];
+                }
+              }
+            } else {
+              isolatedUrls.push(url);
+              notes.push(
+                `Edge isolation skipped for photo #${idx + 1} (no output URL); falling back to original image.`
+              );
+            }
+          } catch (isoErr) {
+            if (isoErr instanceof FalJobCancelledError) throw isoErr;
+            const detail = isoErr instanceof Error ? isoErr.message : String(isoErr);
+            isolatedUrls.push(url);
+            notes.push(
+              `Edge isolation skipped for photo #${idx + 1} (${detail}); falling back to original image.`
+            );
           }
-        : {
-            image_url: uploadedUrls[0],
-            resolution: req.resolution || 1024,
-            texture_size: req.textureSize || 2048,
-          };
+        }
+        sculptingUrls = isolatedUrls;
+        if (isolatedCount > 0) {
+          notes.push(`Pre-isolated subject edges via ${isolationModel} before 3D sculpting.`);
+        }
+      }
+
+      this.throwIfAborted(signal);
+      emit('generating', 'Sculpting 3D mesh & PBR textures...', 34, `Running ${req.modelId}`);
+
+      const inputPayload = build3dModelInput(req.modelId, sculptingUrls, {
+        resolution: req.resolution,
+        textureSize: req.textureSize,
+      });
 
       const genResult = await fal.subscribe(req.modelId, {
         input: inputPayload,
@@ -401,9 +500,9 @@ export class FalService {
           if (signal.aborted) return;
           const msgs = getQueueLogs(update);
           if (update.status === 'IN_QUEUE') {
-            emit('generating', 'Queued for 3D sculpting...', 34);
+            emit('generating', 'Queued for 3D sculpting...', 40);
           } else if (update.status === 'IN_PROGRESS') {
-            emit('generating', 'Building geometry & baking textures...', 58, msgs[msgs.length - 1]);
+            emit('generating', 'Building geometry & baking textures...', 64, msgs[msgs.length - 1]);
           }
         },
       });
@@ -428,7 +527,7 @@ export class FalService {
               if (signal.aborted) return;
               const msgs = getQueueLogs(update);
               if (update.status === 'IN_PROGRESS') {
-                emit('rigging', 'Binding skeleton & walk weights...', 82, msgs[msgs.length - 1]);
+                emit('rigging', 'Binding skeleton & walk weights...', 84, msgs[msgs.length - 1]);
               }
             },
           });
@@ -462,7 +561,7 @@ export class FalService {
         createdAt: Date.now(),
         sourceImageUrl: req.imageAssetUrls[0],
         assetUrl: saved.assetUrl,
-        thumbnailUrl: req.imageAssetUrls[0],
+        thumbnailUrl: localThumbnailUrl,
         videoMatte: { mode: 'alpha' },
         model3dMeta: {
           rigStatus,

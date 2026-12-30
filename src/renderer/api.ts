@@ -9,7 +9,7 @@ import type {
   UploadedLocalFile,
 } from '../shared/types';
 import { computeCornerInstances, computeHopInstances } from '../shared/placement';
-import { createDefaultStageInstance, createInitialState } from '../shared/starters';
+import { createDefaultStageInstance, createInitialState, extractCompanionStageDefaults } from '../shared/starters';
 
 declare global {
   interface Window {
@@ -60,7 +60,9 @@ function createBrowserFallbackApi(): PokopuffAPI {
       const companions = [companion, ...state.companions.filter((c) => c.id !== companion.id)];
       const instances = [...state.instances];
       if (autoStage && !instances.some((i) => i.companionId === companion.id)) {
-        instances.push(createDefaultStageInstance(companion.id));
+        instances.push(
+          createDefaultStageInstance(companion.id, extractCompanionStageDefaults(companion))
+        );
       }
       return persist({ ...state, companions, instances });
     },

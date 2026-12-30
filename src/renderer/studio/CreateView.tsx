@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import {
   FAL_3D_MODELS,
+  FAL_BG_IMAGE_MODEL,
+  FAL_ISOLATION_MODELS,
   FAL_VIDEO_MODELS,
   MOTION_PROMPT_PRESETS,
 } from '../../shared/falParsers';
@@ -21,9 +23,12 @@ import type {
   AppSettings,
   CompanionAsset,
   FalJobState,
+  Model3dStats,
+  ModelQualityPreset,
 } from '../../shared/types';
 import { pokopuffApi, isElectronRuntime } from '../api';
 import { CompanionRenderer } from '../components/CompanionRenderer';
+import { NumericSlider } from '../components/NumericSlider';
 import { removeSimpleBackgroundToPngDataUrl } from '../components/PuppetCanvas';
 import type { FalJobStartPayload } from './StudioApp';
 
@@ -98,6 +103,9 @@ export function CreateView({
 
   // Puppet options
   const [cutoutMethod, setCutoutMethod] = useState<'local' | 'fal'>('local');
+  const [cutoutFalModel, setCutoutFalModel] = useState(
+    settings.defaultIsolationModel || FAL_BG_IMAGE_MODEL
+  );
   const [localTolerance, setLocalTolerance] = useState(34);
 
   // Video options
@@ -107,8 +115,16 @@ export function CreateView({
   const [removeVideoBg, setRemoveVideoBg] = useState(settings.autoRemoveVideoBg);
 
   // 3D options
-  const [model3d, setModel3d] = useState(settings.default3dModel);
+  const [model3d, setModel3d] = useState(() =>
+    FAL_3D_MODELS.some((m) => m.id === settings.default3dModel)
+      ? settings.default3dModel
+      : FAL_3D_MODELS[0].id
+  );
   const [autoRig, setAutoRig] = useState(settings.autoRig3d);
+  const [isolate3dBg, setIsolate3dBg] = useState(settings.autoIsolate3dBg ?? true);
+  const [isolationModel3d, setIsolationModel3d] = useState(
+    settings.defaultIsolationModel || FAL_BG_IMAGE_MODEL
+  );
   const [resolution3d, setResolution3d] = useState(1024);
 
   // Local / instant preview state
@@ -116,6 +132,25 @@ export function CreateView({
   const [localNotes, setLocalNotes] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<CompanionAsset | null>(null);
+
+  // Preview 3D orientation & optimization state (saved into model3dMeta on Save)
+  const [previewYaw, setPreviewYaw] = useState(0);
+  const [previewPitch, setPreviewPitch] = useState(0);
+  const [previewRoll, setPreviewRoll] = useState(0);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewOffsetY, setPreviewOffsetY] = useState(0);
+  const [previewQuality, setPreviewQuality] = useState<ModelQualityPreset>('auto');
+  const [previewStats, setPreviewStats] = useState<Model3dStats | null>(null);
+
+  const resetPreview3d = () => {
+    setPreviewYaw(0);
+    setPreviewPitch(0);
+    setPreviewRoll(0);
+    setPreviewZoom(1);
+    setPreviewOffsetY(0);
+    setPreviewQuality('auto');
+    setPreviewStats(null);
+  };
 
   const tempCutoutUrlsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -290,7 +325,11 @@ export function CreateView({
       await onStartFalJob({
         mode: 'puppet',
         name: name.trim() || 'New Puppet',
-        req: { imageAssetUrl: images[0].url, name: name.trim() || 'New Puppet' },
+        req: {
+          imageAssetUrl: images[0].url,
+          name: name.trim() || 'New Puppet',
+          modelId: cutoutFalModel,
+        },
       });
     } else if (mode === 'video') {
       await onStartFalJob({
@@ -314,6 +353,8 @@ export function CreateView({
           name: name.trim() || '3D Pet',
           modelId: model3d,
           autoRig,
+          isolateSubject: isolate3dBg,
+          isolationModel: isolate3dBg ? isolationModel3d : 'none',
           resolution: resolution3d,
           textureSize: 2048,
         },
@@ -324,10 +365,29 @@ export function CreateView({
   const handleSaveCompanion = async (companion: CompanionAsset, autoStage: boolean) => {
     tempCutoutUrlsRef.current.delete(companion.assetUrl);
     flushTempCutouts();
+    const toSave: CompanionAsset =
+      companion.kind === 'model3d'
+        ? {
+            ...companion,
+            model3dMeta: {
+              ...companion.model3dMeta,
+              defaultOrientation: {
+                yawDeg: previewYaw,
+                pitchDeg: previewPitch,
+                rollDeg: previewRoll,
+                zoom: previewZoom,
+                offsetY: previewOffsetY,
+              },
+              defaultQuality: previewQuality,
+            },
+          }
+        : companion;
     setLocalPreview(null);
-    await onCompanionCreated(companion, autoStage);
+    resetPreview3d();
+    await onCompanionCreated(toSave, autoStage);
   };
 
+  const selected3dModelMeta = FAL_3D_MODELS.find((m) => m.id === model3d) ?? FAL_3D_MODELS[0];
   const falRunning = Boolean(jobState?.running);
   const running = localRunning || falRunning;
   const progress = jobState?.progress ?? null;
@@ -335,9 +395,19 @@ export function CreateView({
   const notes = localPreview ? localNotes : (jobState?.notes ?? []);
   const errorMsg = localError ?? jobState?.errorMsg ?? null;
 
+  useEffect(() => {
+    resetPreview3d();
+  }, [previewAsset?.id]);
+
   const dummyInstance = createDefaultStageInstance(previewAsset?.id || 'preview', {
     behavior: 'perch',
     proceduralMood: 'happy',
+    rotationYDeg: previewYaw,
+    rotationXDeg: previewPitch,
+    rotationZDeg: previewRoll,
+    modelZoom: previewZoom,
+    modelOffsetY: previewOffsetY,
+    modelQuality: previewQuality,
   });
 
   return (
@@ -410,7 +480,12 @@ export function CreateView({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-[12px] font-bold text-[var(--ink-secondary)]">
-                Reference Photo{mode === '3d' ? '(s) — add extra angles for Hunyuan 3D' : ''}
+                Reference Photo
+                {mode === '3d'
+                  ? selected3dModelMeta.supportsMultiImage
+                    ? `(s) — ${selected3dModelMeta.label} supports 1–4 angle photos`
+                    : ` — single clear photo for ${selected3dModelMeta.label}`
+                  : ''}
               </label>
               <button
                 type="button"
@@ -527,20 +602,33 @@ export function CreateView({
                 HD Fur Cutout (BiRefNet)
               </button>
             </div>
-            {cutoutMethod === 'local' && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[12px]">
-                  <span className="text-[var(--ink-secondary)]">Edge Tolerance</span>
-                  <span className="font-mono-num text-[var(--ink-muted)]">{localTolerance}</span>
-                </div>
-                <input
-                  type="range"
-                  min={15}
-                  max={100}
-                  value={localTolerance}
-                  onChange={(e) => setLocalTolerance(Number(e.target.value))}
-                  className="pokopuff-slider"
-                />
+            {cutoutMethod === 'local' ? (
+              <NumericSlider
+                label="Edge Tolerance"
+                value={localTolerance}
+                min={10}
+                max={120}
+                step={1}
+                decimals={0}
+                resetValue={34}
+                onChange={(val) => setLocalTolerance(Math.round(val))}
+              />
+            ) : (
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-bold text-[var(--ink-secondary)]">
+                  Edge Recognition Model
+                </label>
+                <select
+                  className="pokopuff-input"
+                  value={cutoutFalModel}
+                  onChange={(e) => setCutoutFalModel(e.target.value)}
+                >
+                  {FAL_ISOLATION_MODELS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} ({m.badge}) — {m.description}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
           </div>
@@ -631,17 +719,46 @@ export function CreateView({
               </select>
             </div>
 
-            <div className="flex items-center justify-between gap-4">
+            <div className="p-3 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)] space-y-2.5">
+              <label className="flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--ink-primary)] cursor-pointer">
+                <span>Pre-3D Edge &amp; Background Cleanup</span>
+                <input
+                  type="checkbox"
+                  checked={isolate3dBg}
+                  onChange={(e) => setIsolate3dBg(e.target.checked)}
+                  className="accent-[var(--accent-persimmon)] w-4 h-4"
+                />
+              </label>
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
+                Runs a dedicated subject-recognition cutout pass before 3D sculpting so busy backgrounds never melt into fur, ears, or paws.
+              </p>
+              {isolate3dBg && (
+                <select
+                  className="pokopuff-input text-[12px] py-1.5"
+                  value={isolationModel3d}
+                  onChange={(e) => setIsolationModel3d(e.target.value)}
+                  aria-label="Pre-3D edge recognition model"
+                >
+                  {FAL_ISOLATION_MODELS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} ({m.badge}) — {m.description}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-[12px]">
                 <span className="font-semibold text-[var(--ink-secondary)]">Mesh Detail</span>
                 <select
-                  className="pokopuff-input w-28 py-1 font-mono-num"
+                  className="pokopuff-input w-44 py-1 text-[12px]"
                   value={resolution3d}
                   onChange={(e) => setResolution3d(Number(e.target.value))}
                 >
-                  <option value={512}>Fast (512)</option>
-                  <option value={1024}>Balanced (1024)</option>
-                  <option value={1536}>Fine (1536)</option>
+                  <option value={512}>Fast (Low Poly)</option>
+                  <option value={1024}>Balanced (Recommended)</option>
+                  <option value={1536}>Ultra (High Detail)</option>
                 </select>
               </div>
               <label className="flex items-center gap-2 text-[12px] font-medium cursor-pointer">
@@ -695,7 +812,9 @@ export function CreateView({
                 {progress?.status || 'Creating companion...'}
               </>
             ) : mode === 'puppet' ? (
-              cutoutMethod === 'local' ? 'Make Live Puppet Now' : 'Cut Out with fal.ai BiRefNet'
+              cutoutMethod === 'local'
+                ? 'Make Live Puppet Now'
+                : `Cut Out with ${cutoutFalModel.includes('bria') ? 'Bria RMBG 2.0' : 'BiRefNet v2 Heavy'}`
             ) : mode === 'video' ? (
               'Generate Live AI Animation'
             ) : (
@@ -730,6 +849,7 @@ export function CreateView({
               instance={dummyInstance}
               sizePx={260}
               orbitInteractive={previewAsset.kind === 'model3d' || previewAsset.kind === 'procedural3d'}
+              onModelStats={setPreviewStats}
             />
           ) : images[0] ? (
             <img
@@ -778,6 +898,90 @@ export function CreateView({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Orient & Optimize Before Saving (3D GLB) */}
+        {previewAsset?.kind === 'model3d' && (
+          <div className="pokopuff-card p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                Orient &amp; Optimize
+              </span>
+              {previewStats && (
+                <span className="text-[10.5px] font-mono-num text-[var(--ink-secondary)]">
+                  {previewStats.activeTriangles < previewStats.originalTriangles
+                    ? `${Math.round(previewStats.originalTriangles / 1000)}k → ${Math.round(previewStats.activeTriangles / 1000)}k tris`
+                    : `${Math.round(previewStats.activeTriangles / 1000)}k tris`}
+                  {previewStats.optimizedTexturePx > 0
+                    ? ` · ${previewStats.optimizedTexturePx}px tex`
+                    : ''}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-5 gap-1">
+              <button
+                type="button"
+                onClick={() => setPreviewYaw((v) => ((v - 90 + 540) % 360) - 180)}
+                className="py-1 rounded-lg text-[11px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:bg-[var(--border-subtle)] cursor-pointer"
+              >
+                -90° Y
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewYaw((v) => ((v + 90 + 540) % 360) - 180)}
+                className="py-1 rounded-lg text-[11px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:bg-[var(--border-subtle)] cursor-pointer"
+              >
+                +90° Y
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewPitch((v) => (v === -90 ? 0 : -90))}
+                className={`py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                  previewPitch === -90
+                    ? 'bg-[var(--bg-elevated)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:bg-[var(--border-subtle)]'
+                }`}
+              >
+                Stand Up
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewRoll((v) => (v === 180 ? 0 : 180))}
+                className={`py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                  previewRoll === 180
+                    ? 'bg-[var(--bg-elevated)] border-[var(--accent-persimmon)] text-[var(--ink-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:bg-[var(--border-subtle)]'
+                }`}
+              >
+                Flip Z
+              </button>
+              <button
+                type="button"
+                onClick={resetPreview3d}
+                className="py-1 rounded-lg text-[11px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[var(--ink-muted)] hover:text-[var(--accent-persimmon)] cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1">
+              {(['auto', 'eco', 'balanced', 'original'] as const).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setPreviewQuality(q)}
+                  className={`py-1 rounded-lg text-[11px] font-semibold capitalize border cursor-pointer ${
+                    previewQuality === q
+                      ? 'bg-[var(--accent-persimmon)] text-white border-[var(--accent-persimmon-deep)]'
+                      : 'bg-[var(--bg-sunken)] text-[var(--ink-secondary)] border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

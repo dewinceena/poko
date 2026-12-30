@@ -4,9 +4,11 @@ import {
   Copy,
   Film,
   Plus,
+  Search,
   Trash2,
 } from 'lucide-react';
 import type { CompanionAsset, PokopuffState } from '../../shared/types';
+import { StarterBadgeArt } from '../components/StarterBadgeArt';
 
 interface CastViewProps {
   state: PokopuffState;
@@ -18,44 +20,7 @@ interface CastViewProps {
   onGoCreate: () => void;
 }
 
-type FilterKind = 'all' | '3d' | 'video' | 'puppet';
-
-function StarterBadgeArt({ id }: { id?: string }) {
-  if (id === 'pipo-frog') {
-    return (
-      <svg viewBox="0 0 180 150" className="w-32 h-28 drop-shadow-md">
-        <ellipse cx="90" cy="126" rx="46" ry="9" fill="rgba(31,28,24,0.14)" />
-        <ellipse cx="90" cy="88" rx="48" ry="36" fill="#54A36C" stroke="#2D5C3B" strokeWidth="3" />
-        <ellipse cx="90" cy="96" rx="32" ry="22" fill="#DCEFD5" />
-        <circle cx="66" cy="56" r="18" fill="#54A36C" stroke="#2D5C3B" strokeWidth="3" />
-        <circle cx="114" cy="56" r="18" fill="#54A36C" stroke="#2D5C3B" strokeWidth="3" />
-        <circle cx="66" cy="56" r="10" fill="#FFFDF9" />
-        <circle cx="114" cy="56" r="10" fill="#FFFDF9" />
-        <circle cx="66" cy="56" r="6" fill="#1D221E" />
-        <circle cx="114" cy="56" r="6" fill="#1D221E" />
-        <path d="M74 88 Q90 98 106 88" fill="none" stroke="#1D221E" strokeWidth="3" strokeLinecap="round" />
-        <path d="M90 54 L90 36" stroke="#387D4E" strokeWidth="3.5" strokeLinecap="round" />
-        <ellipse cx="101" cy="34" rx="12" ry="6" transform="rotate(-18 101 34)" fill="#387D4E" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 180 150" className="w-32 h-28 drop-shadow-md">
-      <ellipse cx="90" cy="128" rx="42" ry="9" fill="rgba(31,28,24,0.14)" />
-      <path d="M62 56 L52 24 L82 44 Z" fill="#E29D54" stroke="#5A3921" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M118 56 L128 24 L98 44 Z" fill="#E29D54" stroke="#5A3921" strokeWidth="3" strokeLinejoin="round" />
-      <ellipse cx="90" cy="96" rx="34" ry="30" fill="#E29D54" stroke="#5A3921" strokeWidth="3" />
-      <ellipse cx="90" cy="100" rx="22" ry="20" fill="#FBF2E3" />
-      <path d="M62 79 Q90 88 118 79" fill="none" stroke="#E85D3F" strokeWidth="7" strokeLinecap="round" />
-      <circle cx="90" cy="84" r="6" fill="#E8AF2D" stroke="#5A3921" strokeWidth="2" />
-      <ellipse cx="90" cy="58" rx="36" ry="29" fill="#E29D54" stroke="#5A3921" strokeWidth="3" />
-      <ellipse cx="90" cy="67" rx="24" ry="15" fill="#FBF2E3" />
-      <circle cx="76" cy="56" r="4.8" fill="#241D18" />
-      <circle cx="104" cy="56" r="4.8" fill="#241D18" />
-      <ellipse cx="90" cy="64" rx="5.5" ry="4" fill="#241D18" />
-    </svg>
-  );
-}
+type FilterKind = 'all' | 'starters' | '3d' | 'video' | 'puppet';
 
 export function CastView({
   state,
@@ -67,11 +32,18 @@ export function CastView({
   onGoCreate,
 }: CastViewProps) {
   const [filter, setFilter] = useState<FilterKind>('all');
+  const [query, setQuery] = useState('');
 
+  const trimmedQuery = query.trim().toLowerCase();
   const filtered = state.companions.filter((c) => {
-    if (filter === 'all') return true;
-    if (filter === '3d') return c.kind === 'model3d' || c.kind === 'procedural3d';
-    return c.kind === filter;
+    if (filter === 'starters' && !c.builtIn) return false;
+    if (filter === '3d' && c.kind !== 'model3d' && c.kind !== 'procedural3d') return false;
+    if ((filter === 'video' || filter === 'puppet') && c.kind !== filter) return false;
+    if (trimmedQuery) {
+      const hay = `${c.name} ${(c.tags ?? []).join(' ')} ${c.kind}`.toLowerCase();
+      return hay.includes(trimmedQuery);
+    }
+    return true;
   });
 
   return (
@@ -79,19 +51,35 @@ export function CastView({
       <div className="max-w-[1160px] mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-[22px] font-bold tracking-tight">Your Cast</h1>
+            <h1 className="font-display text-[22px] font-bold tracking-tight flex items-center gap-2.5">
+              Your Cast
+              <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-full bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--ink-muted)] font-semibold">
+                {filtered.length} / {state.companions.length}
+              </span>
+            </h1>
             <p className="text-[13px] text-[var(--ink-muted)]">
               All your starter toys, cutout puppets, AI video loops, and 3D sculpted pets.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search pets or tags..."
+                aria-label="Search companions"
+                className="pokopuff-input pl-8 py-1.5 w-44 text-[12px]"
+              />
+            </div>
             <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)]">
-              {(['all', '3d', 'video', 'puppet'] as const).map((k) => (
+              {(['all', 'starters', '3d', 'video', 'puppet'] as const).map((k) => (
                 <button
                   key={k}
                   onClick={() => setFilter(k)}
-                  className={`px-3 py-1 rounded-lg text-[12px] font-semibold capitalize cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold capitalize cursor-pointer ${
                     filter === k
                       ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
                       : 'text-[var(--ink-muted)] border border-transparent'
@@ -182,6 +170,19 @@ export function CastView({
                       )}
                     </div>
                   </div>
+
+                  {comp.tags && comp.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 -mt-1">
+                      {comp.tags.slice(0, 4).map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-[var(--bg-sunken)] text-[var(--ink-muted)] border border-[var(--border-subtle)]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {canRemix && (
                     <div className="flex gap-1.5">

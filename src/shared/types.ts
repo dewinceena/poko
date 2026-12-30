@@ -9,7 +9,41 @@ export interface VideoMatteConfig {
   smoothness?: number; // 0.01..0.35
 }
 
-export type ProceduralPetId = 'mochi-shiba' | 'pipo-frog';
+export type ProceduralPetId =
+  | 'mochi-shiba'
+  | 'pipo-frog'
+  | 'yuzu-capy'
+  | 'kumo-cloud'
+  | 'boba-axolotl'
+  | 'pixel-bot'
+  | 'matcha-slime'
+  | 'nyx-owl'
+  | 'ember-dragon'
+  | 'tako-octo'
+  | 'pebble-penguin'
+  | 'sprout-ghost';
+
+export type ModelQualityPreset = 'auto' | 'eco' | 'balanced' | 'original';
+
+export interface Model3dOrientation {
+  yawDeg?: number;
+  pitchDeg?: number;
+  rollDeg?: number;
+  zoom?: number;
+  offsetY?: number;
+}
+
+export interface Model3dStats {
+  originalTriangles: number;
+  activeTriangles: number;
+  meshCount: number;
+  maxTexturePx: number;
+  optimizedTexturePx: number;
+  wasOptimized: boolean;
+  skinned: boolean;
+  avgRenderMs?: number;
+  effectiveFps?: number;
+}
 
 export interface Model3dMeta {
   clipNames?: string[];
@@ -17,6 +51,8 @@ export interface Model3dMeta {
   rigStatus?: 'none' | 'rigged';
   sourceModel?: string;
   proceduralId?: ProceduralPetId;
+  defaultOrientation?: Model3dOrientation;
+  defaultQuality?: ModelQualityPreset;
 }
 
 export interface CompanionAsset {
@@ -39,7 +75,19 @@ export type TransitionStyle = 'pop' | 'slide_edge' | 'peek_corner' | 'drop_bounc
 
 export type PresenceMode = 'always' | 'peekaboo' | 'schedule' | 'break_reminder';
 
-export type ProceduralMood = 'idle' | 'happy' | 'curious' | 'sleepy' | 'spin';
+export type ProceduralMood =
+  | 'idle'
+  | 'happy'
+  | 'curious'
+  | 'sleepy'
+  | 'spin'
+  | 'excited'
+  | 'dance'
+  | 'float'
+  | 'shy'
+  | 'vibing';
+
+export type LightingPreset = 'warm' | 'studio' | 'sunset' | 'neon' | 'soft';
 
 export type DodgeCursorMode = 'dodge' | 'ghost' | 'off';
 
@@ -68,6 +116,23 @@ export interface StageInstance {
   bubbleText?: string;
   selectedClip?: string;
   proceduralMood: ProceduralMood;
+  bounceAmplitude?: number;
+  swayAmplitude?: number;
+  breathAmplitude?: number;
+  rotationYDeg?: number;
+  rotationXDeg?: number;
+  rotationZDeg?: number;
+  modelZoom?: number;
+  modelOffsetY?: number;
+  modelQuality?: ModelQualityPreset;
+  targetFps?: number;
+  autoSpinSpeed?: number;
+  clipSpeed?: number;
+  idleMotionOn3d?: boolean;
+  lightingPreset?: LightingPreset;
+  showShadow?: boolean;
+  motionRangePx?: number;
+  playbackRate?: number;
 }
 
 export interface AppSettings {
@@ -79,6 +144,8 @@ export interface AppSettings {
   default3dModel: string;
   autoRemoveVideoBg: boolean;
   autoRig3d: boolean;
+  autoIsolate3dBg: boolean;
+  defaultIsolationModel: string;
   launchOnLogin: boolean;
   lowPowerMode: boolean;
   startInBackground: boolean;
@@ -158,6 +225,8 @@ export interface Fal3dRequest {
   name: string;
   modelId: string;
   autoRig: boolean;
+  isolateSubject?: boolean;
+  isolationModel?: string;
   resolution?: number;
   textureSize?: number;
 }

@@ -35,6 +35,8 @@ const QUICK_MOODS: Array<{ id: ProceduralMood; label: string }> = [
   { id: 'idle', label: 'Calm' },
   { id: 'happy', label: 'Happy' },
   { id: 'curious', label: 'Curious' },
+  { id: 'excited', label: 'Zoomies' },
+  { id: 'dance', label: 'Groove' },
   { id: 'sleepy', label: 'Sleepy' },
 ];
 
@@ -770,6 +772,7 @@ export function OverlayStageApp() {
             viewW,
             viewH,
             petSize: Math.round(188 * inst.scale),
+            rangePx: inst.motionRangePx,
           });
           motionOffsetRefs.current.set(inst.id, { dx: out.dx, dy: out.dy });
           if (!isAtlas && outer) {
@@ -1196,7 +1199,7 @@ export function OverlayStageApp() {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-1 px-1">
+          <div className="grid grid-cols-3 gap-1 px-1">
             {QUICK_MOODS.map((m) => (
               <button
                 key={m.id}
@@ -1204,7 +1207,7 @@ export function OverlayStageApp() {
                   void pokopuffApi.upsertInstance({ ...menuInstance, proceduralMood: m.id });
                   setContextMenu(null);
                 }}
-                className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                className={`px-1.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer transition ${
                   menuInstance.proceduralMood === m.id
                     ? 'bg-[#E85D3F] text-white'
                     : 'bg-[#EFEAE0] hover:bg-[#E4DDD0] text-[#1F1C18]'

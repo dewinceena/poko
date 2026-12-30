@@ -14,7 +14,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { FAL_3D_MODELS, FAL_VIDEO_MODELS } from '../../shared/falParsers';
+import { FAL_3D_MODELS, FAL_ISOLATION_MODELS, FAL_VIDEO_MODELS } from '../../shared/falParsers';
 import type { AppSettings, DodgeCursorMode, PlatformInfo } from '../../shared/types';
 import { pokopuffApi, isElectronRuntime } from '../api';
 
@@ -43,6 +43,7 @@ export function SettingsDrawer({
 
   useEffect(() => {
     setKeyDraft(settings.falApiKey);
+    setTestResult(null);
   }, [settings.falApiKey, open]);
 
   if (!open) return null;
@@ -57,8 +58,11 @@ export function SettingsDrawer({
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await pokopuffApi.testFalKey(keyDraft.trim());
+      const res = await pokopuffApi.testFalKey(keyDraft.trim() || undefined);
       setTestResult(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTestResult({ ok: false, message: `Check failed: ${msg}` });
     } finally {
       setTesting(false);
     }
@@ -117,7 +121,7 @@ export function SettingsDrawer({
               )}
             </div>
             <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
-              Powers HD cutouts (BiRefNet), live video loops, and 3D GLB sculpting (Trellis 2 / Hunyuan 3D). Stored strictly on your machine.
+              Powers HD cutouts &amp; pre-3D edge isolation (BiRefNet v2 Heavy / Bria RMBG 2.0), live video loops, and 3D GLB sculpting (Tripo H3.5, Meshy v7.5, Hunyuan 3D, Hyper3D Rodin). Stored strictly on your machine.
             </p>
 
             <div className="flex gap-2">
@@ -127,7 +131,10 @@ export function SettingsDrawer({
                   className="pokopuff-input pr-9 font-mono-num text-[12px]"
                   placeholder="fal_key_..."
                   value={keyDraft}
-                  onChange={(e) => setKeyDraft(e.target.value)}
+                  onChange={(e) => {
+                    setKeyDraft(e.target.value);
+                    setTestResult(null);
+                  }}
                 />
                 <button
                   type="button"
@@ -214,6 +221,35 @@ export function SettingsDrawer({
                 className="accent-[var(--accent-persimmon)] w-4 h-4"
               />
             </label>
+
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-[12.5px] text-[var(--ink-secondary)]">
+                Pre-isolate subject edges before 3D sculpting
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.autoIsolate3dBg}
+                onChange={(e) => void onSaveSettings({ autoIsolate3dBg: e.target.checked })}
+                className="accent-[var(--accent-persimmon)] w-4 h-4"
+              />
+            </label>
+
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                Edge Recognition / Background Model
+              </label>
+              <select
+                className="pokopuff-input"
+                value={settings.defaultIsolationModel}
+                onChange={(e) => void onSaveSettings({ defaultIsolationModel: e.target.value })}
+              >
+                {FAL_ISOLATION_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label} ({m.badge})
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-[12.5px] text-[var(--ink-secondary)]">

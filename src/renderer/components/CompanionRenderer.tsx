@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CompanionAsset, StageInstance } from '../../shared/types';
+import type { CompanionAsset, Model3dStats, StageInstance } from '../../shared/types';
 import type { PresenceEvaluation } from '../../shared/scheduler';
 import { ThreeCompanionCanvas } from './ThreeCompanionCanvas';
 import { VideoMatteCanvas } from './VideoMatteCanvas';
@@ -16,6 +16,7 @@ interface CompanionRendererProps {
   maxFps?: number;
   onClickPet?: () => void;
   onClipsLoaded?: (clips: string[]) => void;
+  onModelStats?: (stats: Model3dStats) => void;
   suppressClickRef?: React.MutableRefObject<boolean>;
 }
 
@@ -92,6 +93,7 @@ export function CompanionRenderer({
   maxFps,
   onClickPet,
   onClipsLoaded,
+  onModelStats,
   suppressClickRef,
 }: CompanionRendererProps) {
   const [petPulse, setPetPulse] = useState(0);
@@ -137,13 +139,30 @@ export function CompanionRenderer({
           pointerRef={pointerRef}
           lowPowerMode={lowPowerMode}
           maxFps={maxFps}
+          bounceAmplitude={instance.bounceAmplitude ?? 1}
+          swayAmplitude={instance.swayAmplitude ?? 1}
+          breathAmplitude={instance.breathAmplitude ?? 1}
+          rotationYDeg={instance.rotationYDeg ?? 0}
+          rotationXDeg={instance.rotationXDeg ?? 0}
+          rotationZDeg={instance.rotationZDeg ?? 0}
+          modelZoom={instance.modelZoom ?? 1}
+          modelOffsetY={instance.modelOffsetY ?? 0}
+          modelQuality={instance.modelQuality ?? 'auto'}
+          targetFps={instance.targetFps ?? 0}
+          autoSpinSpeed={instance.autoSpinSpeed ?? 0}
+          clipSpeed={instance.clipSpeed ?? 1}
+          idleMotionOn3d={instance.idleMotionOn3d ?? true}
+          lightingPreset={instance.lightingPreset ?? 'warm'}
+          showShadow={instance.showShadow ?? true}
           onClipsLoaded={onClipsLoaded}
+          onModelStats={onModelStats}
         />
       ) : companion.kind === 'video' ? (
         <VideoMatteCanvas
           assetUrl={companion.assetUrl}
           matte={companion.videoMatte}
           lowPowerMode={lowPowerMode}
+          playbackRate={instance.playbackRate ?? 1}
         />
       ) : (
         <PuppetCanvas
@@ -152,6 +171,10 @@ export function CompanionRenderer({
           mood={instance.proceduralMood}
           energy={instance.energy}
           petPulse={petPulse}
+          bounceAmplitude={instance.bounceAmplitude ?? 1}
+          swayAmplitude={instance.swayAmplitude ?? 1}
+          rotationYDeg={instance.rotationYDeg ?? 0}
+          idleMotionOn3d={instance.idleMotionOn3d ?? true}
         />
       )}
     </div>

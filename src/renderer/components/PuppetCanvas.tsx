@@ -7,6 +7,10 @@ interface PuppetCanvasProps {
   mood?: ProceduralMood;
   energy?: number;
   petPulse?: number;
+  bounceAmplitude?: number;
+  swayAmplitude?: number;
+  rotationYDeg?: number;
+  idleMotionOn3d?: boolean;
   className?: string;
 }
 
@@ -104,6 +108,7 @@ export function PuppetCanvas({
   mood = 'idle',
   energy = 1,
   petPulse = 0,
+  idleMotionOn3d = true,
   className = '',
 }: PuppetCanvasProps) {
   const [hopping, setHopping] = useState(false);
@@ -115,16 +120,33 @@ export function PuppetCanvas({
     return () => clearTimeout(id);
   }, [petPulse]);
 
-  const spd = Math.max(0.4, 0.7 + energy * 0.75);
-  let animClass = 'pokopuff-puppet-breathe';
+  const spd = Math.max(0.35, 0.7 + energy * 0.75);
+  let animClass = idleMotionOn3d ? 'pokopuff-puppet-breathe' : '';
   let baseDur = 2.6;
 
   if (hopping) {
     animClass = 'pokopuff-puppet-hop';
     baseDur = 0.48;
+  } else if (!idleMotionOn3d) {
+    animClass = '';
   } else if (mood === 'spin') {
     animClass = 'pokopuff-puppet-spin';
     baseDur = 3.2;
+  } else if (mood === 'excited') {
+    animClass = 'pokopuff-puppet-excited';
+    baseDur = 1.05;
+  } else if (mood === 'dance') {
+    animClass = 'pokopuff-puppet-dance';
+    baseDur = 1.35;
+  } else if (mood === 'float') {
+    animClass = 'pokopuff-puppet-float';
+    baseDur = 3.1;
+  } else if (mood === 'shy') {
+    animClass = 'pokopuff-puppet-shy';
+    baseDur = 3.4;
+  } else if (mood === 'vibing') {
+    animClass = 'pokopuff-puppet-vibing';
+    baseDur = 1.1;
   } else if (behavior === 'patrol') {
     animClass = 'pokopuff-puppet-patrol';
     baseDur = 1.1;

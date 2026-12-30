@@ -5,6 +5,7 @@ interface VideoMatteCanvasProps {
   assetUrl: string;
   matte: VideoMatteConfig;
   lowPowerMode?: boolean;
+  playbackRate?: number;
   className?: string;
 }
 
@@ -88,10 +89,18 @@ export function VideoMatteCanvas({
   assetUrl,
   matte,
   lowPowerMode = true,
+  playbackRate = 1,
   className = '',
 }: VideoMatteCanvasProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const directVideoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const rate = Math.max(0.25, Math.min(2.5, Number.isFinite(playbackRate) ? playbackRate : 1));
+    if (videoRef.current) videoRef.current.playbackRate = rate;
+    if (directVideoRef.current) directVideoRef.current.playbackRate = rate;
+  }, [playbackRate, matte.mode, assetUrl]);
 
   useEffect(() => {
     if (matte.mode !== 'chroma') return;
@@ -322,6 +331,7 @@ export function VideoMatteCanvas({
           style={{ boxShadow: '0 10px 24px rgba(31,28,24,0.24), 0 2px 0 rgba(31,28,24,0.12)' }}
         >
           <video
+            ref={directVideoRef}
             src={assetUrl}
             autoPlay
             loop
@@ -336,6 +346,7 @@ export function VideoMatteCanvas({
 
   return (
     <video
+      ref={directVideoRef}
       src={assetUrl}
       autoPlay
       loop

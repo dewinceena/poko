@@ -101,6 +101,7 @@ export function stepMotion(
     viewW: number;
     viewH: number;
     petSize: number;
+    rangePx?: number;
   }
 ): MotionStepOutput {
   const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dtSec) ? dtSec : 0));
@@ -140,7 +141,7 @@ export function stepMotion(
       state.phase = 'walk';
 
       if (state.mode === 'patrol') {
-        const range = 135;
+        const range = clamp(Number.isFinite(opts.rangePx) ? opts.rangePx! : 135, 40, 360);
         let nextX = clamp(state.direction * (range * (0.62 + nextRand(state) * 0.38)), minDx, maxDx);
         // Flip if we're already close to this edge.
         if (Math.abs(nextX - state.dx) < 28) {
@@ -157,8 +158,9 @@ export function stepMotion(
         state.phaseDuration = clamp(dist / speedPxPerSec, 0.8, 5.5);
         state.direction = state.direction === 1 ? -1 : 1;
       } else {
-        const rx = 110;
-        const ry = 62;
+        const baseRange = clamp(Number.isFinite(opts.rangePx) ? opts.rangePx! : 135, 40, 360);
+        const rx = Math.round(baseRange * 0.815);
+        const ry = Math.round(baseRange * 0.46);
         const nextX = clamp((nextRand(state) * 2 - 1) * rx, minDx, maxDx);
         const nextY = clamp((nextRand(state) * 2 - 1) * ry, minDy, maxDy);
         state.targetX = nextX;
