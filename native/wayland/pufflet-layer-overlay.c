@@ -16,28 +16,28 @@
 
 #include "viewporter-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
 #include "cursor-shape-v1-client-protocol.h"
 #endif
 
-#define POKO_MAX_RECTS 64
-#define POKO_MAX_OUTPUTS 16
-#define POKO_IN_BUF_INIT 16384
-#define POKO_IN_BUF_MAX (256 * 1024)
+#define PUFFLET_MAX_RECTS 64
+#define PUFFLET_MAX_OUTPUTS 16
+#define PUFFLET_IN_BUF_INIT 16384
+#define PUFFLET_IN_BUF_MAX (256 * 1024)
 #ifndef BTN_LEFT
 #define BTN_LEFT 0x110
 #define BTN_RIGHT 0x111
 #define BTN_MIDDLE 0x112
 #endif
 
-struct poko_state;
+struct pufflet_state;
 
-struct poko_buf_tag {
-    struct poko_state *state;
+struct pufflet_buf_tag {
+    struct pufflet_state *state;
     int slot;
 };
 
-struct poko_output_entry {
+struct pufflet_output_entry {
     struct wl_output *output;
     uint32_t global_name;
     int32_t x;
@@ -46,7 +46,7 @@ struct poko_output_entry {
     char name[64];
 };
 
-struct poko_state {
+struct pufflet_state {
     struct wl_display *display;
     struct wl_registry *registry;
     struct wl_compositor *compositor;
@@ -59,7 +59,7 @@ struct poko_state {
     struct wl_region *input_region;
     struct zwlr_layer_surface_v1 *layer_surface;
 
-    struct poko_output_entry outputs[POKO_MAX_OUTPUTS];
+    struct pufflet_output_entry outputs[PUFFLET_MAX_OUTPUTS];
     int output_count;
     const char *want_output_name;
     bool want_output_pos;
@@ -72,7 +72,7 @@ struct poko_state {
     bool pointer_inside;
     int buttons_down;
     bool input_grab_active;
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
     struct wp_cursor_shape_manager_v1 *cursor_shape_manager;
     struct wp_cursor_shape_device_v1 *cursor_shape_device;
 #endif
@@ -85,7 +85,7 @@ struct poko_state {
     struct wl_shm_pool *shm_pool;
     struct wl_buffer *buffers[2];
     bool buf_busy[2];
-    struct poko_buf_tag buf_tags[2];
+    struct pufflet_buf_tag buf_tags[2];
     int buf_w;
     int buf_h;
     int buf_stride;
@@ -105,7 +105,7 @@ static void handle_sig(int sig) {
     g_stop = 1;
 }
 
-static void destroy_shm_buffers(struct poko_state *s) {
+static void destroy_shm_buffers(struct pufflet_state *s) {
     for (int i = 0; i < 2; i++) {
         if (s->buffers[i]) {
             wl_buffer_destroy(s->buffers[i]);
@@ -133,7 +133,7 @@ static void destroy_shm_buffers(struct poko_state *s) {
     s->buf_stride = 0;
 }
 
-static void apply_input_region(struct poko_state *s) {
+static void apply_input_region(struct pufflet_state *s) {
     if (!s->surface) return;
     if (s->input_grab_active) {
         /* Expand input region to full surface during an active drag so fast pointer motion never drops it. */
@@ -146,7 +146,7 @@ static void apply_input_region(struct poko_state *s) {
 }
 
 /* rects format: "x,y,w,h;x,y,w,h" in surface-local logical pixels. Empty string = no input. */
-static void set_input_rects(struct poko_state *s, const char *rects) {
+static void set_input_rects(struct pufflet_state *s, const char *rects) {
     if (!s->compositor || !s->surface) return;
     if (s->input_region) {
         wl_region_destroy(s->input_region);
@@ -155,7 +155,7 @@ static void set_input_rects(struct poko_state *s, const char *rects) {
 
     int count = 0;
     const char *p = rects;
-    while (p && *p && count < POKO_MAX_RECTS) {
+    while (p && *p && count < PUFFLET_MAX_RECTS) {
         int x = 0, y = 0, w = 0, h = 0;
         if (sscanf(p, "%d,%d,%d,%d", &x, &y, &w, &h) == 4 && w > 0 && h > 0) {
             if (!s->input_region) {
@@ -178,8 +178,8 @@ static void set_input_rects(struct poko_state *s, const char *rects) {
     }
 }
 
-static void set_cursor_shape(struct poko_state *s) {
-#ifdef POKO_HAVE_CURSOR_SHAPE
+static void set_cursor_shape(struct pufflet_state *s) {
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
     if (!s->cursor_shape_device || !s->pointer_inside) return;
     wp_cursor_shape_device_v1_set_shape(
         s->cursor_shape_device,
@@ -203,7 +203,7 @@ static wl_fixed_t g_last_y = 0;
 static void pointer_enter(void *data, struct wl_pointer *ptr, uint32_t serial,
                           struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
     (void)ptr;
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     if (surface != s->surface) return;
     s->pointer_enter_serial = serial;
     s->pointer_inside = true;
@@ -218,7 +218,7 @@ static void pointer_leave(void *data, struct wl_pointer *ptr, uint32_t serial,
     (void)ptr;
     (void)serial;
     (void)surface;
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     s->pointer_inside = false;
     bool had_grab = s->input_grab_active;
     s->input_grab_active = false;
@@ -250,7 +250,7 @@ static void pointer_button(void *data, struct wl_pointer *ptr, uint32_t serial,
     (void)ptr;
     (void)serial;
     (void)time;
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     const char *name = button == BTN_RIGHT ? "right" : button == BTN_MIDDLE ? "middle" : "left";
     bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
     bool prev_grab = s->input_grab_active;
@@ -310,19 +310,19 @@ static const struct wl_pointer_listener pointer_listener = {
 };
 
 static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t caps) {
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     bool has_pointer = (caps & WL_SEAT_CAPABILITY_POINTER) != 0;
     if (has_pointer && !s->pointer) {
         s->pointer = wl_seat_get_pointer(seat);
         wl_pointer_add_listener(s->pointer, &pointer_listener, s);
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
         if (s->cursor_shape_manager) {
             s->cursor_shape_device =
                 wp_cursor_shape_manager_v1_get_pointer(s->cursor_shape_manager, s->pointer);
         }
 #endif
     } else if (!has_pointer && s->pointer) {
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
         if (s->cursor_shape_device) {
             wp_cursor_shape_device_v1_destroy(s->cursor_shape_device);
             s->cursor_shape_device = NULL;
@@ -350,7 +350,7 @@ static void output_geometry(void *data, struct wl_output *wl_output,
                             int32_t transform) {
     (void)wl_output; (void)physical_width; (void)physical_height;
     (void)subpixel; (void)make; (void)model; (void)transform;
-    struct poko_output_entry *entry = (struct poko_output_entry *)data;
+    struct pufflet_output_entry *entry = (struct pufflet_output_entry *)data;
     entry->x = x;
     entry->y = y;
     entry->has_geom = true;
@@ -371,7 +371,7 @@ static void output_scale(void *data, struct wl_output *wl_output, int32_t factor
 
 static void output_name(void *data, struct wl_output *wl_output, const char *name) {
     (void)wl_output;
-    struct poko_output_entry *entry = (struct poko_output_entry *)data;
+    struct pufflet_output_entry *entry = (struct pufflet_output_entry *)data;
     if (name) {
         strncpy(entry->name, name, sizeof(entry->name) - 1);
         entry->name[sizeof(entry->name) - 1] = '\0';
@@ -391,7 +391,7 @@ static const struct wl_output_listener output_listener = {
     .description = output_description,
 };
 
-static struct wl_output *select_target_output(struct poko_state *s) {
+static struct wl_output *select_target_output(struct pufflet_state *s) {
     if (s->want_output_name && s->want_output_name[0] != '\0') {
         for (int i = 0; i < s->output_count; i++) {
             if (s->outputs[i].name[0] != '\0' &&
@@ -414,7 +414,7 @@ static struct wl_output *select_target_output(struct poko_state *s) {
 
 static void buffer_release(void *data, struct wl_buffer *buffer) {
     (void)buffer;
-    struct poko_buf_tag *tag = (struct poko_buf_tag *)data;
+    struct pufflet_buf_tag *tag = (struct pufflet_buf_tag *)data;
     if (!tag || !tag->state) return;
     tag->state->buf_busy[tag->slot] = false;
     printf("{\"type\":\"release\",\"slot\":%d}\n", tag->slot);
@@ -425,7 +425,7 @@ static const struct wl_buffer_listener buffer_listener = {
     .release = buffer_release,
 };
 
-static bool init_shm_from_path(struct poko_state *s, const char *path, int w, int h, int stride) {
+static bool init_shm_from_path(struct pufflet_state *s, const char *path, int w, int h, int stride) {
     if (!path || w <= 0 || h <= 0 || stride < w * 4) return false;
     destroy_shm_buffers(s);
 
@@ -435,13 +435,13 @@ static bool init_shm_from_path(struct poko_state *s, const char *path, int w, in
 
     int fd = open(path, O_RDWR);
     if (fd < 0) {
-        fprintf(stderr, "poko-layer-overlay: failed to open shm file '%s': %s\n", path, strerror(errno));
+        fprintf(stderr, "pufflet-layer-overlay: failed to open shm file '%s': %s\n", path, strerror(errno));
         return false;
     }
 
     struct stat st;
     if (fstat(fd, &st) < 0 || (size_t)st.st_size < pool_bytes) {
-        fprintf(stderr, "poko-layer-overlay: shm file too small (%lld < %zu)\n",
+        fprintf(stderr, "pufflet-layer-overlay: shm file too small (%lld < %zu)\n",
                 (long long)(st.st_size), pool_bytes);
         close(fd);
         return false;
@@ -450,7 +450,7 @@ static bool init_shm_from_path(struct poko_state *s, const char *path, int w, in
     size_t map_bytes = (size_t)st.st_size;
     void *mapped = mmap(NULL, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (mapped == MAP_FAILED) {
-        fprintf(stderr, "poko-layer-overlay: mmap failed: %s\n", strerror(errno));
+        fprintf(stderr, "pufflet-layer-overlay: mmap failed: %s\n", strerror(errno));
         close(fd);
         return false;
     }
@@ -498,7 +498,7 @@ static bool init_shm_from_path(struct poko_state *s, const char *path, int w, in
 
 static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls,
                                     uint32_t serial, uint32_t width, uint32_t height) {
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     zwlr_layer_surface_v1_ack_configure(ls, serial);
     bool changed = !s->configured || s->configured_w != width || s->configured_h != height;
     s->configured = true;
@@ -523,7 +523,7 @@ static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls
 
 static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *ls) {
     (void)ls;
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     printf("{\"type\":\"closed\"}\n");
     fflush(stdout);
     s->running = false;
@@ -536,7 +536,7 @@ static const struct zwlr_layer_surface_v1_listener layer_surface_listener = {
 
 static void registry_global(void *data, struct wl_registry *reg,
                             uint32_t name, const char *iface, uint32_t version) {
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     if (strcmp(iface, wl_compositor_interface.name) == 0) {
         uint32_t v = version >= 4 ? 4 : version;
         s->compositor = wl_registry_bind(reg, name, &wl_compositor_interface, v);
@@ -551,15 +551,15 @@ static void registry_global(void *data, struct wl_registry *reg,
         uint32_t v = version >= 5 ? 5 : version;
         s->seat = wl_registry_bind(reg, name, &wl_seat_interface, v);
         wl_seat_add_listener(s->seat, &seat_listener, s);
-    } else if (strcmp(iface, wl_output_interface.name) == 0 && s->output_count < POKO_MAX_OUTPUTS) {
+    } else if (strcmp(iface, wl_output_interface.name) == 0 && s->output_count < PUFFLET_MAX_OUTPUTS) {
         uint32_t v = version >= 4 ? 4 : version;
-        struct poko_output_entry *entry = &s->outputs[s->output_count++];
+        struct pufflet_output_entry *entry = &s->outputs[s->output_count++];
         memset(entry, 0, sizeof(*entry));
         entry->global_name = name;
         entry->output = wl_registry_bind(reg, name, &wl_output_interface, v);
         wl_output_add_listener(entry->output, &output_listener, entry);
     }
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
     else if (strcmp(iface, wp_cursor_shape_manager_v1_interface.name) == 0) {
         s->cursor_shape_manager = wl_registry_bind(reg, name, &wp_cursor_shape_manager_v1_interface, 1);
     }
@@ -579,7 +579,7 @@ static const struct wl_registry_listener registry_listener = {
 
 static void frame_done(void *data, struct wl_callback *cb, uint32_t time) {
     (void)time;
-    struct poko_state *s = (struct poko_state *)data;
+    struct pufflet_state *s = (struct pufflet_state *)data;
     if (s->frame_cb == cb) s->frame_cb = NULL;
     wl_callback_destroy(cb);
     printf("{\"type\":\"done\"}\n");
@@ -622,7 +622,7 @@ static bool json_get_int(const char *line, const char *key, int *out) {
     return true;
 }
 
-static void commit_frame_slot(struct poko_state *s, int slot, int dx, int dy, int dw, int dh) {
+static void commit_frame_slot(struct pufflet_state *s, int slot, int dx, int dy, int dw, int dh) {
     s->buf_busy[slot] = true;
     wl_surface_attach(s->surface, s->buffers[slot], 0, 0);
     if (s->viewport && s->configured_w > 0 && s->configured_h > 0) {
@@ -642,7 +642,7 @@ static void commit_frame_slot(struct poko_state *s, int slot, int dx, int dy, in
     wl_display_flush(s->display);
 }
 
-static void handle_command(struct poko_state *s, const char *line) {
+static void handle_command(struct pufflet_state *s, const char *line) {
     char op[32];
     if (!json_get_string(line, "op", op, sizeof(op))) return;
 
@@ -696,7 +696,7 @@ static void handle_command(struct poko_state *s, const char *line) {
         if (!json_get_int(line, "slot", &slot)) slot = 0;
         if (slot < 0 || slot > 1 || !s->buffers[slot] || !s->has_staging || !s->shm_map) return;
 
-        struct { int x, y, w, h; } damage[POKO_MAX_RECTS * 2];
+        struct { int x, y, w, h; } damage[PUFFLET_MAX_RECTS * 2];
         int damage_count = 0;
         const uint8_t *src_base = (const uint8_t *)s->shm_map + s->frame_bytes * 2;
         uint8_t *dst = (uint8_t *)s->shm_map + (size_t)slot * s->frame_bytes;
@@ -704,7 +704,7 @@ static void handle_command(struct poko_state *s, const char *line) {
         char clear_rects[4096];
         if (json_get_string(line, "clear", clear_rects, sizeof(clear_rects)) && clear_rects[0] != '\0') {
             const char *cp = clear_rects;
-            while (cp && *cp && damage_count < POKO_MAX_RECTS) {
+            while (cp && *cp && damage_count < PUFFLET_MAX_RECTS) {
                 int cx = 0, cy = 0, cw = 0, ch = 0;
                 if (sscanf(cp, "%d,%d,%d,%d", &cx, &cy, &cw, &ch) == 4) {
                     if (cx < 0) cx = 0;
@@ -744,7 +744,7 @@ static void handle_command(struct poko_state *s, const char *line) {
         if (json_get_string(line, "rects", rects, sizeof(rects)) && rects[0] != '\0') {
             int blit_count = 0;
             const char *p = rects;
-            while (p && *p && blit_count < POKO_MAX_RECTS && damage_count < POKO_MAX_RECTS * 2) {
+            while (p && *p && blit_count < PUFFLET_MAX_RECTS && damage_count < PUFFLET_MAX_RECTS * 2) {
                 int dx = 0, dy = 0, dw = 0, dh = 0;
                 if (sscanf(p, "%d,%d,%d,%d", &dx, &dy, &dw, &dh) == 4) {
                     if (dx < 0) dx = 0;
@@ -833,7 +833,7 @@ int main(int argc, char **argv) {
     signal(SIGINT, handle_sig);
     signal(SIGPIPE, SIG_IGN);
 
-    struct poko_state s;
+    struct pufflet_state s;
     memset(&s, 0, sizeof(s));
     s.shm_fd = -1;
     s.running = true;
@@ -852,7 +852,7 @@ int main(int argc, char **argv) {
 
     s.display = wl_display_connect(NULL);
     if (!s.display) {
-        fprintf(stderr, "poko-layer-overlay: cannot connect to Wayland display\n");
+        fprintf(stderr, "pufflet-layer-overlay: cannot connect to Wayland display\n");
         return 1;
     }
 
@@ -877,7 +877,7 @@ int main(int argc, char **argv) {
     }
 
     if (!s.compositor || !s.shm) {
-        fprintf(stderr, "poko-layer-overlay: missing wl_compositor or wl_shm\n");
+        fprintf(stderr, "pufflet-layer-overlay: missing wl_compositor or wl_shm\n");
         return 1;
     }
 
@@ -896,7 +896,7 @@ int main(int argc, char **argv) {
         s.surface,
         target_output,
         ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-        "poko-overlay"
+        "pufflet-overlay"
     );
 
     zwlr_layer_surface_v1_set_anchor(
@@ -919,7 +919,7 @@ int main(int argc, char **argv) {
     wl_display_flush(s.display);
 
     int wl_fd = wl_display_get_fd(s.display);
-    size_t in_cap = POKO_IN_BUF_INIT;
+    size_t in_cap = PUFFLET_IN_BUF_INIT;
     char *in_buf = (char *)malloc(in_cap);
     if (!in_buf) {
         return 1;
@@ -960,9 +960,9 @@ int main(int argc, char **argv) {
 
         if (fds[1].revents & POLLIN) {
             if (in_len + 1 >= in_cap) {
-                if (in_cap < POKO_IN_BUF_MAX) {
+                if (in_cap < PUFFLET_IN_BUF_MAX) {
                     size_t next_cap = in_cap * 2;
-                    if (next_cap > POKO_IN_BUF_MAX) next_cap = POKO_IN_BUF_MAX;
+                    if (next_cap > PUFFLET_IN_BUF_MAX) next_cap = PUFFLET_IN_BUF_MAX;
                     char *grown = (char *)realloc(in_buf, next_cap);
                     if (grown) {
                         in_buf = grown;
@@ -1015,7 +1015,7 @@ int main(int argc, char **argv) {
     if (s.viewport) wp_viewport_destroy(s.viewport);
     if (s.empty_region) wl_region_destroy(s.empty_region);
     if (s.input_region) wl_region_destroy(s.input_region);
-#ifdef POKO_HAVE_CURSOR_SHAPE
+#ifdef PUFFLET_HAVE_CURSOR_SHAPE
     if (s.cursor_shape_device) wp_cursor_shape_device_v1_destroy(s.cursor_shape_device);
     if (s.cursor_shape_manager) wp_cursor_shape_manager_v1_destroy(s.cursor_shape_manager);
 #endif

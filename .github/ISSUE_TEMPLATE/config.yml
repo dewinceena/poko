@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Show & Tell — Share Your Pufflet Companions!"
+    url: https://github.com/dewinceena/pufflet/discussions
+    about: Post screenshots, GIFs, and custom pet ideas with the community.
+  - name: Pufflet User Manual & Troubleshooting Guide
+    url: https://github.com/dewinceena/pufflet/blob/main/docs/GUIDE.md
+    about: Check distro setup guides, Hyprland tips, and FAQs before filing an issue.

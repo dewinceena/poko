@@ -1,11 +1,11 @@
 <div align="center">
-  <img src="../assets/brand/poko-logo.png" alt="Poko" width="88" />
-  <h1>Poko User Manual &amp; Platform Handbook</h1>
+  <img src="../assets/brand/pufflet-logo.png" alt="Pufflet" width="88" />
+  <h1>Pufflet User Manual &amp; Platform Handbook</h1>
   <p>Everything you need to install, customize, optimize, and create adorable desktop companions on <b>every Linux distro (including Omarchy)</b> and <b>Windows 10/11</b>.</p>
   <p><a href="../README.md">← Back to README</a></p>
 </div>
 
-<img src="../assets/media/poko-divider.svg" alt="" width="100%" />
+<img src="../assets/media/pufflet-divider.svg" alt="" width="100%" />
 
 ## Table of Contents
 
@@ -17,7 +17,7 @@
    - [GNOME, KDE Plasma, Sway & X11](#gnome-kde-plasma-sway--x11)
    - [Windows 10 & Windows 11](#windows-10--windows-11)
    - [Running From Source](#running-from-source)
-2. [Tour of Poko Studio](#2-tour-of-poko-studio)
+2. [Tour of Pufflet Studio](#2-tour-of-pufflet-studio)
    - [Top Bar & Background Mode](#top-bar--background-mode)
    - [Stage View & Blueprint Dragging](#stage-view--blueprint-dragging)
    - [Stage Inspector (Where / How / When)](#stage-inspector-where--how--when)
@@ -37,71 +37,71 @@
 
 ## 1. Installation Guide (All Platforms)
 
-Poko is designed for **minimal, zero-hassle installation**. Pick the option that matches your system.
+Pufflet is designed for **minimal, zero-hassle installation**. Pick the option that matches your system.
 
 ### Omarchy & Hyprland (Wayland)
 
-Poko runs natively on **Omarchy** and any **Hyprland** setup with **zero manual configuration**:
+Pufflet runs natively on **Omarchy** and any **Hyprland** setup with **zero manual configuration**:
 
-1. Run the zero-sudo installer from your Poko folder or pointing to your GitHub repo:
+1. Run the zero-sudo installer from your Pufflet folder or pointing to your GitHub repo:
    ```bash
-   bash scripts/install-linux.sh --repo dewinceena/poko
+   bash scripts/install-linux.sh --repo dewinceena/pufflet
    ```
-   *(If you already downloaded an `.AppImage`, run `bash scripts/install-linux.sh --appimage ./Poko-*.AppImage`.)*
-2. Launch **Poko** via **Walker** (`Super + Space` → type `Poko`) or from your terminal (`poko`).
+   *(If you already downloaded an `.AppImage`, run `bash scripts/install-linux.sh --appimage ./Pufflet-*.AppImage`.)*
+2. Launch **Pufflet** via **Walker** (`Super + Space` → type `Pufflet`) or from your terminal (`pufflet`).
 3. **What happens automatically:**
-   - Poko enables transparent visuals and `--ozone-platform-hint=auto`.
-   - Poko checks your Hyprland version with `hyprctl version -j`.
-   - On Hyprland **0.53+**, Poko applies unified `windowrule` rules at runtime via `hyprctl --batch` for both `Poko Overlay` (click-through, pinned, borderless, no focus, no shadow/blur/anim) and `Poko Overlay (Drag)` (temporarily draggable).
-   - On Hyprland **< 0.53**, Poko automatically falls back to legacy `windowrulev2` rules.
-   - Poko **never modifies** `~/.config/hypr/hyprland.conf`.
+   - Pufflet enables transparent visuals and `--ozone-platform-hint=auto`.
+   - Pufflet checks your Hyprland version with `hyprctl version -j`.
+   - On Hyprland **0.53+**, Pufflet applies unified `windowrule` rules at runtime via `hyprctl --batch` for both `Pufflet Overlay` (click-through, pinned, borderless, no focus, no shadow/blur/anim) and `Pufflet Overlay (Drag)` (temporarily draggable).
+   - On Hyprland **< 0.53**, Pufflet automatically falls back to legacy `windowrulev2` rules.
+   - Pufflet **never modifies** `~/.config/hypr/hyprland.conf`.
 
 If you prefer persistent rules in your Hyprland config, copy this snippet (also available in **Settings → Desktop Overlay Environment**):
 
 ```ini
 # Hyprland 0.53+
-windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Poko Overlay)$
-windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Poko Overlay \(Drag\))$
+windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay)$
+windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay \(Drag\))$
 ```
 
 Optional quick-move keybinds for Hyprland (`~/.config/hypr/hyprland.conf`):
 
 ```ini
-bind = SUPER SHIFT, M, exec, poko --move
-bind = SUPER SHIFT, H, exec, poko --hop
+bind = SUPER SHIFT, M, exec, pufflet --move
+bind = SUPER SHIFT, H, exec, pufflet --hop
 ```
 
-> **Tip:** Want Poko to start quietly in the tray when you log in? Toggle **Settings → Background & Performance → Launch on login (background)**. Poko automatically detects when it's running from an AppImage and writes the real AppImage path into `~/.config/autostart/poko.desktop` so autostart survives reboots!
+> **Tip:** Want Pufflet to start quietly in the tray when you log in? Toggle **Settings → Background & Performance → Launch on login (background)**. Pufflet automatically detects when it's running from an AppImage and writes the real AppImage path into `~/.config/autostart/pufflet.desktop` so autostart survives reboots!
 
 ---
 
 ### Ubuntu, Debian & Linux Mint
 
-- **Easiest (`.deb`)**: Download `Poko-<version>-linux-amd64.deb` from Releases and install with:
+- **Easiest (`.deb`)**: Download `Pufflet-<version>-linux-amd64.deb` from Releases and install with:
   ```bash
-  sudo apt install ./Poko-*-linux-*.deb
+  sudo apt install ./Pufflet-*-linux-*.deb
   ```
 - **Zero-sudo (`AppImage` or `install-linux.sh`)**:
   ```bash
-  bash scripts/install-linux.sh --appimage ./Poko-*-linux-*.AppImage
+  bash scripts/install-linux.sh --appimage ./Pufflet-*-linux-*.AppImage
   ```
-  > On Ubuntu 24.04+, `libfuse2` isn't pre-installed by default. `install-linux.sh` automatically detects missing FUSE2 and extracts the AppImage cleanly into `~/.local/share/poko/` — no extra `apt install` needed!
+  > On Ubuntu 24.04+, `libfuse2` isn't pre-installed by default. `install-linux.sh` automatically detects missing FUSE2 and extracts the AppImage cleanly into `~/.local/share/pufflet/` — no extra `apt install` needed!
 
 ---
 
 ### Fedora & RHEL-based
 
 ```bash
-bash scripts/install-linux.sh --appimage ./Poko-*-linux-*.AppImage
+bash scripts/install-linux.sh --appimage ./Pufflet-*-linux-*.AppImage
 ```
-Or simply run the AppImage directly (`chmod +x` then double-click or `./Poko-*.AppImage`). If your system lacks FUSE2, `install-linux.sh` handles extraction automatically.
+Or simply run the AppImage directly (`chmod +x` then double-click or `./Pufflet-*.AppImage`). If your system lacks FUSE2, `install-linux.sh` handles extraction automatically.
 
 ---
 
 ### Arch, Manjaro & EndeavourOS
 
 ```bash
-bash scripts/install-linux.sh --appimage ./Poko-*-linux-*.AppImage
+bash scripts/install-linux.sh --appimage ./Pufflet-*-linux-*.AppImage
 ```
 Works cleanly on both Wayland and X11, with or without `fuse2` installed.
 
@@ -109,32 +109,32 @@ Works cleanly on both Wayland and X11, with or without `fuse2` installed.
 
 ### GNOME, KDE Plasma, Sway & X11
 
-- **Wayland vs X11**: Poko automatically passes `--ozone-platform-hint=auto` on Linux, so it follows your desktop session automatically.
+- **Wayland vs X11**: Pufflet automatically passes `--ozone-platform-hint=auto` on Linux, so it follows your desktop session automatically.
 - **Transparency looks solid black?** Try launching with X11 mode:
   ```bash
-  poko --ozone-platform=x11
+  pufflet --ozone-platform=x11
   ```
   On X11 desktops (XFCE, Cinnamon, MATE, i3, bspwm), make sure a compositor (like `picom`, KDE KWin, or Mutter) is enabled so transparent windows blend smoothly over your apps.
-- **Sway / wlroots compositors**: Add floating/sticky rules matching `title="Poko Overlay"` if your compositor tiles new windows by default. Example for Sway:
+- **Sway / wlroots compositors**: Add floating/sticky rules matching `title="Pufflet Overlay"` if your compositor tiles new windows by default. Example for Sway:
   ```ini
-  for_window [title="^Poko Overlay$"] floating enable, sticky enable, border none
-  for_window [title="^Poko Overlay \\(Drag\\)$"] floating enable, sticky enable, border none
+  for_window [title="^Pufflet Overlay$"] floating enable, sticky enable, border none
+  for_window [title="^Pufflet Overlay \\(Drag\\)$"] floating enable, sticky enable, border none
   ```
-- **GNOME Tray Icon**: If you don't see Poko's fluffy tray icon in GNOME's top bar, install the **AppIndicator and KStatusNotifierItem Support** GNOME extension. You can always reopen Poko Studio anytime by launching **Poko** again — Poko uses a single-instance lock so it simply brings Studio right back!
+- **GNOME Tray Icon**: If you don't see Pufflet's fluffy tray icon in GNOME's top bar, install the **AppIndicator and KStatusNotifierItem Support** GNOME extension. You can always reopen Pufflet Studio anytime by launching **Pufflet** again — Pufflet uses a single-instance lock so it simply brings Studio right back!
 
 ---
 
 ### Windows 10 & Windows 11
 
-- **Portable `.exe` (Zero Install!)**: Download `Poko-<version>-windows-portable.exe` and double-click. Nothing is installed to Program Files or the registry.
-- **Standard Installer**: Download `Poko-<version>-windows-setup.exe` for Start Menu & Desktop shortcuts and customizable install directory.
+- **Portable `.exe` (Zero Install!)**: Download `Pufflet-<version>-windows-portable.exe` and double-click. Nothing is installed to Program Files or the registry.
+- **Standard Installer**: Download `Pufflet-<version>-windows-setup.exe` for Start Menu & Desktop shortcuts and customizable install directory.
 - **Zero-Admin PowerShell Installer**:
   ```powershell
-  .\scripts\install-windows.ps1 -ExePath ".\Poko-0.1.0-windows-portable.exe" -DesktopShortcut
+  .\scripts\install-windows.ps1 -ExePath ".\Pufflet-0.1.0-windows-portable.exe" -DesktopShortcut
   ```
-  Installs to `%LOCALAPPDATA%\Poko\Poko.exe` and creates Start Menu (+ optional Desktop) shortcuts with no admin prompt.
-- **Windows SmartScreen note**: Because Poko is an independent open-source app without a paid EV code-signing certificate yet, Windows SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** (or build it yourself from source!).
-- **Tray icon**: Look in the bottom-right system tray (click the `^` chevron if hidden). Single-click or double-click the fluffy Poko icon to reopen Studio, or right-click to toggle **Live Desktop Overlay**, **Drag on Screen Mode**, **Eco Mode**, or **Quit Poko**.
+  Installs to `%LOCALAPPDATA%\Pufflet\Pufflet.exe` and creates Start Menu (+ optional Desktop) shortcuts with no admin prompt.
+- **Windows SmartScreen note**: Because Pufflet is an independent open-source app without a paid EV code-signing certificate yet, Windows SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** (or build it yourself from source!).
+- **Tray icon**: Look in the bottom-right system tray (click the `^` chevron if hidden). Single-click or double-click the fluffy Pufflet icon to reopen Studio, or right-click to toggle **Live Desktop Overlay**, **Drag on Screen Mode**, **Eco Mode**, or **Quit Pufflet**.
 
 ---
 
@@ -143,8 +143,8 @@ Works cleanly on both Wayland and X11, with or without `fuse2` installed.
 Requires **Node.js 20+** and **npm**:
 
 ```bash
-git clone https://github.com/dewinceena/poko.git
-cd poko
+git clone https://github.com/dewinceena/pufflet.git
+cd pufflet
 npm install
 npm run build
 npm start
@@ -155,7 +155,7 @@ Available npm scripts:
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Live-reload Vite + Electron development mode |
-| `npm run start` | Start built Poko (auto-detects Wayland/X11 on Linux) |
+| `npm run start` | Start built Pufflet (auto-detects Wayland/X11 on Linux) |
 | `npm run start:bg` | Start quietly in the tray + overlay without opening Studio |
 | `npm run start:x11` | Force X11 backend on Linux |
 | `npm run typecheck` | Type-check renderer & Electron main process |
@@ -168,14 +168,14 @@ Available npm scripts:
 
 ---
 
-## 2. Tour of Poko Studio
+## 2. Tour of Pufflet Studio
 
 ### Top Bar & Background Mode
 
 - **Stage / Create / Cast** — Switch between placing pets on screen, creating new ones from photos, and managing your collection.
 - **Drag on Screen** — Unlocks the transparent overlay so you can drag companions right on top of your live apps. Click **Lock & Play** in the top pill banner to restore click-through mode.
 - **Live ON / OFF** — Completely enables or destroys the overlay window (turning it OFF frees 100% of overlay RAM & WebGL context).
-- **Background** — Closes Poko Studio to free its memory while keeping your desktop companion and tray icon running quietly.
+- **Background** — Closes Pufflet Studio to free its memory while keeping your desktop companion and tray icon running quietly.
 - **Settings (Gear Icon)** — Configure your optional `fal.ai` key, default models, Warm Paper / Warm Charcoal theme, Eco Mode, autostart, and view platform/Hyprland diagnostics.
 
 ### Stage View & Blueprint Dragging
@@ -240,7 +240,7 @@ Lock the camera and ask for a uniform background so `BiRefNet` video matting rem
 | **Hunyuan 3D v3.1 Pro** | High-detail sculptures from multiple angles | 1–4 photos (front + side/back) |
 | **Meshy Auto-Rig (optional)** | Humanoid / biped characters that walk or wave | Optional checkbox |
 
-> Even **unrigged** 3D `.GLB` pets come alive automatically through Poko's **Three.js Procedural 3D Life Engine** (gentle breathing, waddle patrol, blinks, hops, and cursor gaze)!
+> Even **unrigged** 3D `.GLB` pets come alive automatically through Pufflet's **Three.js Procedural 3D Life Engine** (gentle breathing, waddle patrol, blinks, hops, and cursor gaze)!
 
 ### Video Overlay Modes (Alpha, Key Bg, Sticker)
 
@@ -264,7 +264,7 @@ Lock the camera and ask for a uniform background so `BiRefNet` video matting rem
 
 ## 5. Performance, Eco Mode & CLI Flags
 
-Poko is tuned to sip battery and RAM:
+Pufflet is tuned to sip battery and RAM:
 
 - **Eco Mode (`ON` by default)** — Caps rendering at **24 FPS**, **1× device pixel ratio**, on the low-power GPU.
 - **Closing Studio frees WebGL contexts** — Only the tiny overlay window remains running in the background.
@@ -273,26 +273,26 @@ Poko is tuned to sip battery and RAM:
 Supported CLI flags:
 
 ```bash
-poko                          # Normal launch (opens Studio + live overlay)
-poko --background             # Start quietly in tray + overlay (skips Studio window)
-poko --tray                   # Alias for --background
-poko --move                   # Toggle Drag/Move mode over live apps (Esc or click outside to lock)
-poko --hop                    # Hop pets immediately to the opposite side of the screen
-poko --toggle                 # Toggle live overlay on/off
-poko --ozone-platform=x11     # Force X11 backend on Linux
-poko --ozone-platform=wayland # Force Wayland backend on Linux
+pufflet                          # Normal launch (opens Studio + live overlay)
+pufflet --background             # Start quietly in tray + overlay (skips Studio window)
+pufflet --tray                   # Alias for --background
+pufflet --move                   # Toggle Drag/Move mode over live apps (Esc or click outside to lock)
+pufflet --hop                    # Hop pets immediately to the opposite side of the screen
+pufflet --toggle                 # Toggle live overlay on/off
+pufflet --ozone-platform=x11     # Force X11 backend on Linux
+pufflet --ozone-platform=wayland # Force Wayland backend on Linux
 ```
 
 ---
 
 ## 6. Data Storage, Privacy & Uninstalling
 
-Poko has **no servers, no accounts, no analytics, and no telemetry**. Your companions, local library assets, and optional `fal.ai` key are stored strictly on your device:
+Pufflet has **no servers, no accounts, no analytics, and no telemetry**. Your companions, local library assets, and optional `fal.ai` key are stored strictly on your device:
 
 | Platform | Settings & Companions Folder |
 | --- | --- |
-| **Linux** | `~/.config/poko/` (`poko-state.json` + `library/`) |
-| **Windows** | `%APPDATA%\poko\` (`poko-state.json` + `library/`) |
+| **Linux** | `~/.config/pufflet/` (`pufflet-state.json` + `library/`) |
+| **Windows** | `%APPDATA%\pufflet\` (`pufflet-state.json` + `library/`) |
 
 **Uninstall cleanly:**
 - **Linux**: `bash scripts/uninstall-linux.sh` *(add `--purge` to also delete saved companions)*
@@ -305,15 +305,15 @@ Poko has **no servers, no accounts, no analytics, and no telemetry**. Your compa
 | Symptom | Fix |
 | --- | --- |
 | **Linux AppImage won't run (`dlopen(): error loading libfuse.so.2`)** | Run `bash scripts/install-linux.sh --appimage <file>` — it automatically extracts for FUSE-free launch without installing `fuse2`! |
-| **Overlay captures mouse clicks on Linux/Hyprland** | Make sure **Drag on Screen** is turned OFF (click **Lock & Play**). Verify `hyprctl rules` shows Poko's rules (relaunch Poko or paste the snippet from **Settings** into `hyprland.conf`). |
-| **Black box behind companion on Linux** | Try `poko --ozone-platform=x11` and ensure a desktop compositor (KWin, Mutter, picom, etc.) is enabled. |
-| **Overlay is invisible or behind windows on Omarchy/Hyprland** | Verify you're using the modern `windowrule = ...` syntax for Hyprland 0.53+ (Poko auto-applies this at runtime). Check **Settings → Desktop Overlay Environment** to confirm `Auto-applied` is green. |
-| **No tray icon on GNOME** | Install the *AppIndicator and KStatusNotifierItem Support* extension, or simply relaunch **Poko** to reopen Studio. |
+| **Overlay captures mouse clicks on Linux/Hyprland** | Make sure **Drag on Screen** is turned OFF (click **Lock & Play**). Verify `hyprctl rules` shows Pufflet's rules (relaunch Pufflet or paste the snippet from **Settings** into `hyprland.conf`). |
+| **Black box behind companion on Linux** | Try `pufflet --ozone-platform=x11` and ensure a desktop compositor (KWin, Mutter, picom, etc.) is enabled. |
+| **Overlay is invisible or behind windows on Omarchy/Hyprland** | Verify you're using the modern `windowrule = ...` syntax for Hyprland 0.53+ (Pufflet auto-applies this at runtime). Check **Settings → Desktop Overlay Environment** to confirm `Auto-applied` is green. |
+| **No tray icon on GNOME** | Install the *AppIndicator and KStatusNotifierItem Support* extension, or simply relaunch **Pufflet** to reopen Studio. |
 | **Windows shows "Windows protected your PC"** | Click **More info → Run anyway** (standard for unsigned open-source `.exe` builds). |
 | **Local Cutout removes part of my pet** | Lower the **Edge Tolerance** slider slightly (e.g., `20–30`), or use a photo with stronger contrast between your pet and the background. |
 | **Do I need to pay for `fal.ai`?** | No! The 3 starter pets, **Instant Local Cutout**, and **Direct Import** (`.glb`, `.webm`, `.mp4`, `.gif`, `.png`) are 100% free and offline. You only pay `fal.ai` directly if you choose to run cloud AI video/3D/BiRefNet jobs with your own key. |
-| **How do I reset everything?** | Quit Poko, delete `poko-state.json` inside `~/.config/poko/` (Linux) or `%APPDATA%\poko\` (Windows), and relaunch — Poko cleanly reseeds the 3 starter companions. |
+| **How do I reset everything?** | Quit Pufflet, delete `pufflet-state.json` inside `~/.config/pufflet/` (Linux) or `%APPDATA%\pufflet\` (Windows), and relaunch — Pufflet cleanly reseeds the 3 starter companions. |
 
-<img src="../assets/media/poko-divider.svg" alt="" width="100%" />
+<img src="../assets/media/pufflet-divider.svg" alt="" width="100%" />
 
-<p align="center"><sub>Found a bug or made something cute with Poko? Open an issue or check out <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a>!</sub></p>
+<p align="center"><sub>Found a bug or made something cute with Pufflet? Open an issue or check out <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a>!</sub></p>

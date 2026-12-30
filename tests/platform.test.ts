@@ -12,7 +12,7 @@ import {
   resolveLinuxAutostartExec,
   usesModernHyprlandRules,
 } from '../electron/platform/overlay';
-import { createPokoTrayPngBuffer } from '../electron/platform/trayIcon';
+import { createPuffletTrayPngBuffer } from '../electron/platform/trayIcon';
 
 describe('Hyprland version & rule helpers', () => {
   it('parses JSON and plain-text Hyprland versions', () => {
@@ -44,8 +44,8 @@ describe('Hyprland version & rule helpers', () => {
     expect(snippet).not.toContain('windowrulev2');
 
     const batch = buildHyprlandBatchCommands(true);
-    expect(batch).toContain('Poko Overlay');
-    expect(batch).toContain('Poko Overlay \\(Drag\\)');
+    expect(batch).toContain('Pufflet Overlay');
+    expect(batch).toContain('Pufflet Overlay \\(Drag\\)');
     expect(batch).toContain('no_initial_focus true');
     expect(batch).toContain('no_follow_mouse true');
     expect(batch).not.toContain('windowrulev2');
@@ -55,7 +55,7 @@ describe('Hyprland version & rule helpers', () => {
     expect(legacy).toContain('nofocus');
     expect(legacy).toContain('noinitialfocus');
     expect(legacy).toContain('nofollowmouse');
-    expect(legacy).toContain('Poko Overlay \\(Drag\\)');
+    expect(legacy).toContain('Pufflet Overlay \\(Drag\\)');
   });
 
   it('parses Hyprland cursorpos in JSON and plain text formats', () => {
@@ -68,14 +68,14 @@ describe('Hyprland version & rule helpers', () => {
 
   it('emits optional Hyprland keybinds snippet for move and hop actions', () => {
     const binds = buildHyprlandKeybindsSnippet();
-    expect(binds).toContain('poko --move');
-    expect(binds).toContain('poko --hop');
+    expect(binds).toContain('pufflet --move');
+    expect(binds).toContain('pufflet --hop');
   });
 });
 
-describe('createPokoTrayPngBuffer', () => {
+describe('createPuffletTrayPngBuffer', () => {
   it('generates a valid 32x32 RGBA PNG buffer', () => {
-    const buf = createPokoTrayPngBuffer(32);
+    const buf = createPuffletTrayPngBuffer(32);
     expect(buf.length).toBeGreaterThan(64);
     // PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
     expect(buf.subarray(0, 8)).toEqual(
@@ -95,28 +95,28 @@ describe('createPokoTrayPngBuffer', () => {
 describe('resolveLinuxAutostartExec', () => {
   it('prefers APPIMAGE path so autostart survives reboots instead of pointing at /tmp/.mount_*', () => {
     const exec = resolveLinuxAutostartExec(
-      '/tmp/.mount_PokoXYZ/poko',
-      '/tmp/.mount_PokoXYZ/resources/app.asar',
+      '/tmp/.mount_PuffletXYZ/pufflet',
+      '/tmp/.mount_PuffletXYZ/resources/app.asar',
       true,
-      '/home/alice/.local/share/poko/Poko.AppImage'
+      '/home/alice/.local/share/pufflet/Pufflet.AppImage'
     );
     expect(exec).toBe(
-      '"/home/alice/.local/share/poko/Poko.AppImage" --background --ozone-platform-hint=auto'
+      '"/home/alice/.local/share/pufflet/Pufflet.AppImage" --background --ozone-platform-hint=auto'
     );
   });
 
   it('uses execPath directly for packaged non-AppImage installs', () => {
-    const exec = resolveLinuxAutostartExec('/opt/Poko/poko', '/opt/Poko/resources/app.asar', true);
-    expect(exec).toBe('"/opt/Poko/poko" --background --ozone-platform-hint=auto');
+    const exec = resolveLinuxAutostartExec('/opt/Pufflet/pufflet', '/opt/Pufflet/resources/app.asar', true);
+    expect(exec).toBe('"/opt/Pufflet/pufflet" --background --ozone-platform-hint=auto');
   });
 
   it('includes appPath for unpacked development runs', () => {
     const exec = resolveLinuxAutostartExec(
       '/usr/bin/electron',
-      '/workspace/poko',
+      '/workspace/pufflet',
       false
     );
-    expect(exec).toBe('"/usr/bin/electron" "/workspace/poko" --background --ozone-platform-hint=auto');
+    expect(exec).toBe('"/usr/bin/electron" "/workspace/pufflet" --background --ozone-platform-hint=auto');
   });
 });
 

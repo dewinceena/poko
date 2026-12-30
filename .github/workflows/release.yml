@@ -48,7 +48,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: poko-${{ matrix.os }}
+          name: pufflet-${{ matrix.os }}
           path: |
             release/*.AppImage
             release/*.tar.gz

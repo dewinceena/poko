@@ -22,7 +22,7 @@ import type {
   CompanionAsset,
   FalJobState,
 } from '../../shared/types';
-import { pokoApi, isElectronRuntime } from '../api';
+import { puffletApi, isElectronRuntime } from '../api';
 import { CompanionRenderer } from '../components/CompanionRenderer';
 import { removeSimpleBackgroundToPngDataUrl } from '../components/PuppetCanvas';
 import type { FalJobStartPayload } from './StudioApp';
@@ -130,7 +130,7 @@ export function CreateView({
       }
     }
     if (toDelete.length > 0) {
-      void pokoApi.cleanupUnusedAssets(toDelete);
+      void puffletApi.cleanupUnusedAssets(toDelete);
     }
   };
 
@@ -162,7 +162,7 @@ export function CreateView({
       const ab = await f.arrayBuffer();
       payload.push({ name: f.name, bytes: new Uint8Array(ab), mimeType: f.type });
     }
-    const saved = await pokoApi.importFileBuffers(payload);
+    const saved = await puffletApi.importFileBuffers(payload);
     setImages((prev) => [...prev, ...saved.map((s) => ({ url: s.assetUrl, label: s.name }))]);
     flushTempCutouts();
     setLocalPreview(null);
@@ -171,7 +171,7 @@ export function CreateView({
 
   const handleBrowseImages = async () => {
     if (isElectronRuntime) {
-      const files = await pokoApi.importFilesDialog('image');
+      const files = await puffletApi.importFilesDialog('image');
       if (files.length) {
         setImages((prev) => [...prev, ...files.map((s) => ({ url: s.assetUrl, label: s.name }))]);
         flushTempCutouts();
@@ -193,9 +193,9 @@ export function CreateView({
           mimeType: f.type,
         }))
       );
-      imported = await pokoApi.importFileBuffers(payload);
+      imported = await puffletApi.importFileBuffers(payload);
     } else if (isElectronRuntime) {
-      imported = await pokoApi.importFilesDialog('asset');
+      imported = await puffletApi.importFilesDialog('asset');
     } else {
       importInputRef.current?.click();
       return;
@@ -256,8 +256,8 @@ export function CreateView({
       setLocalRunning(true);
       try {
         const pngDataUrl = await removeSimpleBackgroundToPngDataUrl(images[0].url, localTolerance);
-        const saved = await pokoApi.saveDataUrl(pngDataUrl, `${name || 'puppet'}-cutout`, '.png');
-        if (saved.assetUrl.startsWith('poko-asset://')) {
+        const saved = await puffletApi.saveDataUrl(pngDataUrl, `${name || 'puppet'}-cutout`, '.png');
+        if (saved.assetUrl.startsWith('pufflet-asset://')) {
           tempCutoutUrlsRef.current.add(saved.assetUrl);
           flushTempCutouts(saved.assetUrl);
         }
@@ -341,9 +341,9 @@ export function CreateView({
   });
 
   return (
-    <div className="h-full w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] overflow-y-auto lg:overflow-hidden poko-scroll">
+    <div className="h-full w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] overflow-y-auto lg:overflow-hidden pufflet-scroll">
       {/* Left Workbench */}
-      <div className="lg:h-full lg:overflow-y-auto poko-scroll p-6 space-y-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
+      <div className="lg:h-full lg:overflow-y-auto pufflet-scroll p-6 space-y-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
         <div>
           <h1 className="font-display text-[22px] font-bold tracking-tight">Create a Companion</h1>
           <p className="text-[13px] text-[var(--ink-muted)] mt-0.5">
@@ -398,7 +398,7 @@ export function CreateView({
           <label className="text-[12px] font-bold text-[var(--ink-secondary)]">Companion Name</label>
           <input
             type="text"
-            className="poko-input max-w-xs"
+            className="pufflet-input max-w-xs"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Mochi, Luna, Gizmo..."
@@ -496,7 +496,7 @@ export function CreateView({
               <Upload className="w-7 h-7 text-[var(--accent-persimmon)]" />
               <div className="text-[14px] font-bold">Choose a local .GLB, .WebM, .MP4, .GIF, or .PNG</div>
               <div className="text-[12px] text-[var(--ink-muted)]">
-                Copied safely into Poko’s local library so it never breaks if you move the original file.
+                Copied safely into Pufflet’s local library so it never breaks if you move the original file.
               </div>
             </button>
           </div>
@@ -504,7 +504,7 @@ export function CreateView({
 
         {/* Mode-specific Controls */}
         {mode === 'puppet' && (
-          <div className="poko-card p-4 space-y-3">
+          <div className="pufflet-card p-4 space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => setCutoutMethod('local')}
@@ -539,7 +539,7 @@ export function CreateView({
                   max={100}
                   value={localTolerance}
                   onChange={(e) => setLocalTolerance(Number(e.target.value))}
-                  className="poko-slider"
+                  className="pufflet-slider"
                 />
               </div>
             )}
@@ -547,11 +547,11 @@ export function CreateView({
         )}
 
         {mode === 'video' && (
-          <div className="poko-card p-4 space-y-3.5">
+          <div className="pufflet-card p-4 space-y-3.5">
             <div className="space-y-1.5">
               <label className="text-[12px] font-bold text-[var(--ink-secondary)]">Video Model</label>
               <select
-                className="poko-input"
+                className="pufflet-input"
                 value={videoModel}
                 onChange={(e) => setVideoModel(e.target.value)}
               >
@@ -582,7 +582,7 @@ export function CreateView({
               </div>
               <textarea
                 rows={2}
-                className="poko-input resize-none mt-1.5 text-[12.5px]"
+                className="pufflet-input resize-none mt-1.5 text-[12.5px]"
                 value={motionPrompt}
                 onChange={(e) => setMotionPrompt(e.target.value)}
                 placeholder="Describe how your pet should move..."
@@ -593,7 +593,7 @@ export function CreateView({
               <div className="flex items-center gap-2 text-[12px]">
                 <span className="font-semibold text-[var(--ink-secondary)]">Duration</span>
                 <select
-                  className="poko-input w-20 py-1 font-mono-num"
+                  className="pufflet-input w-20 py-1 font-mono-num"
                   value={videoDuration}
                   onChange={(e) => setVideoDuration(Number(e.target.value))}
                 >
@@ -615,11 +615,11 @@ export function CreateView({
         )}
 
         {mode === '3d' && (
-          <div className="poko-card p-4 space-y-3.5">
+          <div className="pufflet-card p-4 space-y-3.5">
             <div className="space-y-1.5">
               <label className="text-[12px] font-bold text-[var(--ink-secondary)]">3D Model</label>
               <select
-                className="poko-input"
+                className="pufflet-input"
                 value={model3d}
                 onChange={(e) => setModel3d(e.target.value)}
               >
@@ -635,7 +635,7 @@ export function CreateView({
               <div className="flex items-center gap-2 text-[12px]">
                 <span className="font-semibold text-[var(--ink-secondary)]">Mesh Detail</span>
                 <select
-                  className="poko-input w-28 py-1 font-mono-num"
+                  className="pufflet-input w-28 py-1 font-mono-num"
                   value={resolution3d}
                   onChange={(e) => setResolution3d(Number(e.target.value))}
                 >
@@ -656,7 +656,7 @@ export function CreateView({
             </div>
 
             <p className="text-[11.5px] text-[var(--ink-muted)] leading-relaxed">
-              Even unrigged pets come alive automatically with Poko’s 3D Life Engine (breathing, hops, waddle patrol, blinks &amp; cursor gaze). Auto-rigging is best for biped/humanoid figures.
+              Even unrigged pets come alive automatically with Pufflet’s 3D Life Engine (breathing, hops, waddle patrol, blinks &amp; cursor gaze). Auto-rigging is best for biped/humanoid figures.
             </p>
           </div>
         )}
@@ -685,7 +685,7 @@ export function CreateView({
 
         {mode !== 'import' && (
           <button
-            className="poko-btn-primary w-full py-3 text-[14px]"
+            className="pufflet-btn-primary w-full py-3 text-[14px]"
             onClick={() => void handleGenerate()}
             disabled={running}
           >
@@ -706,7 +706,7 @@ export function CreateView({
       </div>
 
       {/* Right Live Preview Stage */}
-      <div className="lg:h-full flex flex-col p-6 gap-4 bg-[var(--bg-canvas)] lg:overflow-y-auto poko-scroll">
+      <div className="lg:h-full flex flex-col p-6 gap-4 bg-[var(--bg-canvas)] lg:overflow-y-auto pufflet-scroll">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-[17px] font-bold">Live Preview</h2>
@@ -723,7 +723,7 @@ export function CreateView({
           )}
         </div>
 
-        <div className="flex-1 min-h-[280px] rounded-[22px] poko-checker-grid border border-[var(--border-strong)] flex items-center justify-center relative overflow-hidden p-4">
+        <div className="flex-1 min-h-[280px] rounded-[22px] pufflet-checker-grid border border-[var(--border-strong)] flex items-center justify-center relative overflow-hidden p-4">
           {previewAsset ? (
             <CompanionRenderer
               companion={previewAsset}
@@ -751,7 +751,7 @@ export function CreateView({
 
         {/* Live fal.ai Queue Progress */}
         {progress && falRunning && (
-          <div className="poko-card p-4 space-y-2.5">
+          <div className="pufflet-card p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-[12.5px]">
               <span className="font-semibold truncate">{progress.status}</span>
               <div className="flex items-center gap-2 shrink-0">
@@ -783,7 +783,7 @@ export function CreateView({
 
         {/* Result Notes & Save CTA */}
         {previewAsset && (
-          <div className="poko-card p-4 space-y-3">
+          <div className="pufflet-card p-4 space-y-3">
             {notes.length > 0 && (
               <ul className="space-y-1">
                 {notes.map((n, idx) => (
@@ -796,13 +796,13 @@ export function CreateView({
             )}
             <div className="grid grid-cols-2 gap-2">
               <button
-                className="poko-btn-secondary text-[13px]"
+                className="pufflet-btn-secondary text-[13px]"
                 onClick={() => void handleSaveCompanion(previewAsset, false)}
               >
                 Save to Cast
               </button>
               <button
-                className="poko-btn-primary text-[13px]"
+                className="pufflet-btn-primary text-[13px]"
                 onClick={() => void handleSaveCompanion(previewAsset, true)}
               >
                 Save &amp; Put on Stage

@@ -23,14 +23,14 @@ import type {
   FalJobProgress,
   FalVideoRequest,
   OverlayAtlasLayout,
-  PokoState,
+  PuffletState,
   ScreenCorner,
   StageInstance,
   UploadedLocalFile,
 } from '../src/shared/types';
 import { computeCornerInstances, computeHopInstances } from '../src/shared/placement';
-import { LibraryService, POKO_ASSET_SCHEME } from './services/library';
-import { PokoStore, type SecretCodec } from './services/store';
+import { LibraryService, PUFFLET_ASSET_SCHEME } from './services/library';
+import { PuffletStore, type SecretCodec } from './services/store';
 import { FalService } from './services/fal';
 import {
   OverlayController,
@@ -39,14 +39,14 @@ import {
   getPlatformInfo,
   resolveLinuxAutostartExec,
 } from './platform/overlay';
-import { createPokoTrayImage, createPokoWindowIcon } from './platform/trayIcon';
+import { createPuffletTrayImage, createPuffletWindowIcon } from './platform/trayIcon';
 
-app.setName('Poko');
+app.setName('Pufflet');
 
 // Register custom scheme BEFORE app ready so video streaming & Range requests work cleanly.
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: POKO_ASSET_SCHEME,
+    scheme: PUFFLET_ASSET_SCHEME,
     privileges: {
       standard: true,
       secure: true,
@@ -67,14 +67,14 @@ if (process.platform === 'linux') {
   }
 }
 
-const isDev = Boolean(process.env.POKO_DEV_URL);
-const devBaseUrl = process.env.POKO_DEV_URL || 'http://localhost:5173';
+const isDev = Boolean(process.env.PUFFLET_DEV_URL);
+const devBaseUrl = process.env.PUFFLET_DEV_URL || 'http://localhost:5173';
 const preloadPath = path.join(__dirname, 'preload.js');
 const rendererDist = path.join(__dirname, '../../dist');
 const startHiddenArg =
   process.argv.includes('--background') || process.argv.includes('--tray');
 
-let store: PokoStore;
+let store: PuffletStore;
 let library: LibraryService;
 let falService: FalService;
 let overlay: OverlayController;
@@ -120,11 +120,11 @@ function broadcastPlatformInfo(): void {
     layerShellActive: overlay?.isLayerShellActive(),
   });
   if (studioWin && !studioWin.isDestroyed()) {
-    studioWin.webContents.send('poko:platform-info-updated', info);
+    studioWin.webContents.send('pufflet:platform-info-updated', info);
   }
 }
 
-function syncCursorPolling(state: PokoState): void {
+function syncCursorPolling(state: PuffletState): void {
   const needsCursor =
     state.settings.overlayEnabled &&
     !state.settings.overlayInteractive &&
@@ -183,7 +183,7 @@ function syncCursorPolling(state: PokoState): void {
           }
           const payload = { x: rx, y: ry, inside };
           lastCursorByWin.set(wid, payload);
-          win.webContents.send('poko:cursor-point', payload);
+          win.webContents.send('pufflet:cursor-point', payload);
         }
         for (const id of Array.from(lastCursorByWin.keys())) {
           if (!aliveIds.has(id)) lastCursorByWin.delete(id);
@@ -195,7 +195,7 @@ function syncCursorPolling(state: PokoState): void {
   }, 90);
 }
 
-function toggleOverlayInteractive(): PokoState {
+function toggleOverlayInteractive(): PuffletState {
   const cur = store.getState();
   const nextInteractive = !cur.settings.overlayInteractive;
   const next = store.updateSettings({
@@ -209,7 +209,7 @@ function toggleOverlayInteractive(): PokoState {
   return next;
 }
 
-function toggleOverlayEnabled(): PokoState {
+function toggleOverlayEnabled(): PuffletState {
   const cur = store.getState();
   const nextEnabled = !cur.settings.overlayEnabled;
   const next = store.updateSettings({
@@ -223,7 +223,7 @@ function toggleOverlayEnabled(): PokoState {
   return next;
 }
 
-function hopPetsOutOfWay(instanceId?: string): PokoState {
+function hopPetsOutOfWay(instanceId?: string): PuffletState {
   const cur = store.getState();
   const nextInstances = computeHopInstances(cur.instances, instanceId, lastCursorNorm);
   const next = store.saveState({ instances: nextInstances });
@@ -231,7 +231,7 @@ function hopPetsOutOfWay(instanceId?: string): PokoState {
   return next;
 }
 
-function movePetsToCorner(corner: ScreenCorner, instanceId?: string): PokoState {
+function movePetsToCorner(corner: ScreenCorner, instanceId?: string): PuffletState {
   const cur = store.getState();
   const nextInstances = computeCornerInstances(cur.instances, corner, instanceId);
   const next = store.saveState({ instances: nextInstances });
@@ -272,7 +272,7 @@ function syncLinuxAutostart(enabled: boolean): void {
   try {
     const configHome = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
     const autostartDir = path.join(configHome, 'autostart');
-    const desktopFile = path.join(autostartDir, 'poko.desktop');
+    const desktopFile = path.join(autostartDir, 'pufflet.desktop');
 
     if (!enabled) {
       if (fs.existsSync(desktopFile)) {
@@ -291,10 +291,10 @@ function syncLinuxAutostart(enabled: boolean): void {
     const content = [
       '[Desktop Entry]',
       'Type=Application',
-      'Name=Poko',
+      'Name=Pufflet',
       'Comment=Lightweight desktop companion overlay',
       `Exec=${execLine}`,
-      'Icon=poko',
+      'Icon=pufflet',
       'Terminal=false',
       'X-GNOME-Autostart-enabled=true',
       '',
@@ -305,13 +305,13 @@ function syncLinuxAutostart(enabled: boolean): void {
   }
 }
 
-function broadcastState(state: PokoState): void {
+function broadcastState(state: PuffletState): void {
   const candidates = [studioWin, ...(overlay?.getWindows() ?? [])];
   const seen = new Set<BrowserWindow>();
   for (const w of candidates) {
     if (w && !w.isDestroyed() && !seen.has(w)) {
       seen.add(w);
-      w.webContents.send('poko:state-updated', state);
+      w.webContents.send('pufflet:state-updated', state);
     }
   }
   overlay?.syncDisplays(state);
@@ -321,7 +321,7 @@ function broadcastState(state: PokoState): void {
 
 function broadcastFalProgress(progress: FalJobProgress): void {
   if (studioWin && !studioWin.isDestroyed()) {
-    studioWin.webContents.send('poko:fal-progress', progress);
+    studioWin.webContents.send('pufflet:fal-progress', progress);
   }
 }
 
@@ -332,13 +332,13 @@ function broadcastSummon(instanceId: string, durationSeconds = 8): void {
   for (const w of candidates) {
     if (w && !w.isDestroyed() && !seen.has(w)) {
       seen.add(w);
-      w.webContents.send('poko:summon', { instanceId, untilMs });
+      w.webContents.send('pufflet:summon', { instanceId, untilMs });
     }
   }
 }
 
 function registerAssetProtocol(): void {
-  protocol.handle(POKO_ASSET_SCHEME, async (request) => {
+  protocol.handle(PUFFLET_ASSET_SCHEME, async (request) => {
     const filePath = library.resolveAssetPath(request.url);
     if (!filePath) {
       return new Response('Asset not found', { status: 404 });
@@ -396,7 +396,7 @@ function registerAssetProtocol(): void {
   });
 }
 
-function updateTrayMenu(state: PokoState, force = false): void {
+function updateTrayMenu(state: PuffletState, force = false): void {
   if (!tray) return;
   const key = `${state.settings.overlayEnabled}:${state.settings.overlayInteractive}:${state.settings.lowPowerMode}:${state.settings.dodgeCursorMode}:${state.settings.globalShortcuts}:${shortcutsRegistered.toggleMove}:${shortcutsRegistered.hopPets}`;
   if (!force && key === lastTrayKey) return;
@@ -409,7 +409,7 @@ function updateTrayMenu(state: PokoState, force = false): void {
 
   const menu = Menu.buildFromTemplate([
     {
-      label: 'Open Poko Studio',
+      label: 'Open Pufflet Studio',
       click: () => {
         showStudioWindow();
       },
@@ -490,7 +490,7 @@ function updateTrayMenu(state: PokoState, force = false): void {
     },
     { type: 'separator' },
     {
-      label: 'Quit Poko',
+      label: 'Quit Pufflet',
       click: () => {
         isQuitting = true;
         overlay?.destroy();
@@ -503,12 +503,12 @@ function updateTrayMenu(state: PokoState, force = false): void {
 
 function createStudioWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    title: 'Poko Studio',
+    title: 'Pufflet Studio',
     width: 1240,
     height: 820,
     minWidth: 960,
     minHeight: 660,
-    icon: createPokoWindowIcon(),
+    icon: createPuffletWindowIcon(),
     backgroundColor: '#F6F3EC',
     autoHideMenuBar: true,
     webPreferences: {
@@ -556,25 +556,25 @@ function showStudioWindow(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('poko:get-state', () => store.getState());
+  ipcMain.handle('pufflet:get-state', () => store.getState());
 
-  ipcMain.on('poko:overlay-hit-rects', (e, rects: string) => {
+  ipcMain.on('pufflet:overlay-hit-rects', (e, rects: string) => {
     overlay?.setHitRects(e.sender, rects);
   });
 
-  ipcMain.on('poko:overlay-paint-rects', (e, rects: string) => {
+  ipcMain.on('pufflet:overlay-paint-rects', (e, rects: string) => {
     overlay?.setPaintRects(e.sender, rects);
   });
 
-  ipcMain.on('poko:overlay-atlas-layout', (e, layout: OverlayAtlasLayout) => {
+  ipcMain.on('pufflet:overlay-atlas-layout', (e, layout: OverlayAtlasLayout) => {
     overlay?.setAtlasLayout(e.sender, layout);
   });
 
-  ipcMain.on('poko:overlay-active', (e, active: boolean) => {
+  ipcMain.on('pufflet:overlay-active', (e, active: boolean) => {
     overlay?.setWindowActive(e.sender, Boolean(active));
   });
 
-  ipcMain.handle('poko:save-state', (_e, partial: Partial<PokoState>) => {
+  ipcMain.handle('pufflet:save-state', (_e, partial: Partial<PuffletState>) => {
     const next = store.saveState(partial);
     overlay.setEnabled(next.settings.overlayEnabled, next);
     overlay.setInteractive(next.settings.overlayInteractive);
@@ -583,7 +583,7 @@ function registerIpc(): void {
     return next;
   });
 
-  ipcMain.handle('poko:update-settings', (_e, partial: Partial<AppSettings>) => {
+  ipcMain.handle('pufflet:update-settings', (_e, partial: Partial<AppSettings>) => {
     const next = store.updateSettings(partial);
     if (partial.overlayEnabled !== undefined) {
       overlay.setEnabled(next.settings.overlayEnabled, next);
@@ -618,19 +618,19 @@ function registerIpc(): void {
     return next;
   });
 
-  ipcMain.handle('poko:add-companion', (_e, companion: CompanionAsset, autoStage = true) => {
+  ipcMain.handle('pufflet:add-companion', (_e, companion: CompanionAsset, autoStage = true) => {
     const next = store.addCompanion(companion, autoStage);
     broadcastState(next);
     return next;
   });
 
-  ipcMain.handle('poko:update-companion', (_e, companion: CompanionAsset) => {
+  ipcMain.handle('pufflet:update-companion', (_e, companion: CompanionAsset) => {
     const next = store.updateCompanion(companion);
     broadcastState(next);
     return next;
   });
 
-  ipcMain.handle('poko:delete-companion', (_e, companionId: string) => {
+  ipcMain.handle('pufflet:delete-companion', (_e, companionId: string) => {
     const { state, removedAssetUrls } = store.deleteCompanion(companionId);
     const stillUsed = new Set<string>();
     for (const c of state.companions) {
@@ -643,19 +643,19 @@ function registerIpc(): void {
     return state;
   });
 
-  ipcMain.handle('poko:upsert-instance', (_e, instance: StageInstance) => {
+  ipcMain.handle('pufflet:upsert-instance', (_e, instance: StageInstance) => {
     const next = store.upsertInstance(instance);
     broadcastState(next);
     return next;
   });
 
-  ipcMain.handle('poko:delete-instance', (_e, instanceId: string) => {
+  ipcMain.handle('pufflet:delete-instance', (_e, instanceId: string) => {
     const next = store.deleteInstance(instanceId);
     broadcastState(next);
     return next;
   });
 
-  ipcMain.handle('poko:summon-instance', (_e, instanceId: string, durationSeconds = 8) => {
+  ipcMain.handle('pufflet:summon-instance', (_e, instanceId: string, durationSeconds = 8) => {
     const cur = store.getState();
     if (!cur.settings.overlayEnabled) {
       const next = store.updateSettings({ overlayEnabled: true });
@@ -666,7 +666,7 @@ function registerIpc(): void {
     broadcastSummon(instanceId, durationSeconds);
   });
 
-  ipcMain.handle('poko:set-overlay-enabled', (_e, enabled: boolean) => {
+  ipcMain.handle('pufflet:set-overlay-enabled', (_e, enabled: boolean) => {
     const next = store.updateSettings({
       overlayEnabled: enabled,
       ...(enabled ? {} : { overlayInteractive: false }),
@@ -678,7 +678,7 @@ function registerIpc(): void {
     return next;
   });
 
-  ipcMain.handle('poko:set-overlay-interactive', (_e, interactive: boolean) => {
+  ipcMain.handle('pufflet:set-overlay-interactive', (_e, interactive: boolean) => {
     const next = store.updateSettings({
       overlayInteractive: interactive,
       ...(interactive ? { overlayEnabled: true } : {}),
@@ -690,13 +690,13 @@ function registerIpc(): void {
     return next;
   });
 
-  ipcMain.handle('poko:hop-pets', (_e, instanceId?: string) => hopPetsOutOfWay(instanceId));
+  ipcMain.handle('pufflet:hop-pets', (_e, instanceId?: string) => hopPetsOutOfWay(instanceId));
 
-  ipcMain.handle('poko:move-pets-to-corner', (_e, corner: ScreenCorner, instanceId?: string) =>
+  ipcMain.handle('pufflet:move-pets-to-corner', (_e, corner: ScreenCorner, instanceId?: string) =>
     movePetsToCorner(corner, instanceId)
   );
 
-  ipcMain.handle('poko:hide-to-background', () => {
+  ipcMain.handle('pufflet:hide-to-background', () => {
     const next = store.updateSettings({
       overlayEnabled: true,
       overlayInteractive: false,
@@ -710,28 +710,28 @@ function registerIpc(): void {
     }
   });
 
-  ipcMain.handle('poko:open-studio', () => {
+  ipcMain.handle('pufflet:open-studio', () => {
     showStudioWindow();
   });
 
-  ipcMain.handle('poko:quit-app', () => {
+  ipcMain.handle('pufflet:quit-app', () => {
     isQuitting = true;
     overlay?.destroy();
     app.quit();
   });
 
-  ipcMain.handle('poko:get-platform-info', () =>
+  ipcMain.handle('pufflet:get-platform-info', () =>
     getPlatformInfo({
       shortcutsRegistered,
       layerShellActive: overlay?.isLayerShellActive(),
     })
   );
 
-  ipcMain.handle('poko:save-data-url', (_e, dataUrl: string, baseName: string, ext: string) => {
+  ipcMain.handle('pufflet:save-data-url', (_e, dataUrl: string, baseName: string, ext: string) => {
     return library.saveDataUrl(dataUrl, baseName, ext || '.png');
   });
 
-  ipcMain.handle('poko:import-files-dialog', async (_e, kind: 'image' | 'asset') => {
+  ipcMain.handle('pufflet:import-files-dialog', async (_e, kind: 'image' | 'asset') => {
     const filters =
       kind === 'image'
         ? [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
@@ -752,7 +752,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(
-    'poko:import-file-buffers',
+    'pufflet:import-file-buffers',
     (_e, files: Array<{ name: string; bytes: Uint8Array; mimeType: string }>) => {
       const results: UploadedLocalFile[] = [];
       for (const f of files) {
@@ -764,7 +764,7 @@ function registerIpc(): void {
     }
   );
 
-  ipcMain.handle('poko:cleanup-unused-assets', (_e, assetUrls: string[]) => {
+  ipcMain.handle('pufflet:cleanup-unused-assets', (_e, assetUrls: string[]) => {
     if (!Array.isArray(assetUrls) || assetUrls.length === 0) return;
     const stillUsed = new Set<string>();
     for (const c of store.getState().companions) {
@@ -775,21 +775,21 @@ function registerIpc(): void {
     library.removeIfUnused(assetUrls, stillUsed);
   });
 
-  ipcMain.handle('poko:test-fal-key', (_e, apiKey?: string) => falService.testKey(apiKey));
+  ipcMain.handle('pufflet:test-fal-key', (_e, apiKey?: string) => falService.testKey(apiKey));
 
-  ipcMain.handle('poko:run-fal-cutout', (_e, req: FalCutoutRequest, jobId: string) =>
+  ipcMain.handle('pufflet:run-fal-cutout', (_e, req: FalCutoutRequest, jobId: string) =>
     falService.runCutoutPipeline(req, jobId, broadcastFalProgress)
   );
 
-  ipcMain.handle('poko:run-fal-video', (_e, req: FalVideoRequest, jobId: string) =>
+  ipcMain.handle('pufflet:run-fal-video', (_e, req: FalVideoRequest, jobId: string) =>
     falService.runVideoAnimationPipeline(req, jobId, broadcastFalProgress)
   );
 
-  ipcMain.handle('poko:run-fal-3d', (_e, req: Fal3dRequest, jobId: string) =>
+  ipcMain.handle('pufflet:run-fal-3d', (_e, req: Fal3dRequest, jobId: string) =>
     falService.run3dGenerationPipeline(req, jobId, broadcastFalProgress)
   );
 
-  ipcMain.handle('poko:cancel-fal-job', (_e, jobId: string) => {
+  ipcMain.handle('pufflet:cancel-fal-job', (_e, jobId: string) => {
     falService.cancelJob(jobId);
   });
 }
@@ -819,7 +819,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     const userData = app.getPath('userData');
-    store = new PokoStore(userData, createSafeStorageCodec());
+    store = new PuffletStore(userData, createSafeStorageCodec());
     library = new LibraryService(userData);
     falService = new FalService(library, () => store.getEffectiveFalKey());
 
@@ -837,8 +837,8 @@ if (!gotLock) {
     const state = store.getState();
 
     try {
-      tray = new Tray(createPokoTrayImage());
-      tray.setToolTip('Poko — Desktop Companion');
+      tray = new Tray(createPuffletTrayImage());
+      tray.setToolTip('Pufflet — Desktop Companion');
       tray.on('click', () => showStudioWindow());
       tray.on('double-click', () => showStudioWindow());
       updateTrayMenu(state, true);

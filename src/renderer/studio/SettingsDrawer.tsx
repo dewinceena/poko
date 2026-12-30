@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { FAL_3D_MODELS, FAL_VIDEO_MODELS } from '../../shared/falParsers';
 import type { AppSettings, DodgeCursorMode, PlatformInfo } from '../../shared/types';
-import { pokoApi, isElectronRuntime } from '../api';
+import { puffletApi, isElectronRuntime } from '../api';
 
 interface SettingsDrawerProps {
   open: boolean;
@@ -57,7 +57,7 @@ export function SettingsDrawer({
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await pokoApi.testFalKey(keyDraft.trim());
+      const res = await puffletApi.testFalKey(keyDraft.trim());
       setTestResult(res);
     } finally {
       setTesting(false);
@@ -102,7 +102,7 @@ export function SettingsDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto poko-scroll px-6 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto pufflet-scroll px-6 py-5 space-y-6">
           {/* fal.ai API Key */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -124,7 +124,7 @@ export function SettingsDrawer({
               <div className="relative flex-1">
                 <input
                   type={showKey ? 'text' : 'password'}
-                  className="poko-input pr-9 font-mono-num text-[12px]"
+                  className="pufflet-input pr-9 font-mono-num text-[12px]"
                   placeholder="fal_key_..."
                   value={keyDraft}
                   onChange={(e) => setKeyDraft(e.target.value)}
@@ -138,14 +138,14 @@ export function SettingsDrawer({
                   {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <button className="poko-btn-primary text-[12.5px] px-3.5" onClick={handleSaveKey}>
+              <button className="pufflet-btn-primary text-[12.5px] px-3.5" onClick={handleSaveKey}>
                 {savedToast ? <Check className="w-3.5 h-3.5" /> : 'Save'}
               </button>
             </div>
 
             <div className="flex items-center gap-2">
               <button
-                className="poko-btn-secondary text-[12px] py-1.5"
+                className="pufflet-btn-secondary text-[12px] py-1.5"
                 onClick={handleTestKey}
                 disabled={testing || !isElectronRuntime}
               >
@@ -174,7 +174,7 @@ export function SettingsDrawer({
                 Image-to-Video Animation
               </label>
               <select
-                className="poko-input"
+                className="pufflet-input"
                 value={settings.defaultVideoModel}
                 onChange={(e) => void onSaveSettings({ defaultVideoModel: e.target.value })}
               >
@@ -191,7 +191,7 @@ export function SettingsDrawer({
                 Image-to-3D Sculpting
               </label>
               <select
-                className="poko-input"
+                className="pufflet-input"
                 value={settings.default3dModel}
                 onChange={(e) => void onSaveSettings({ default3dModel: e.target.value })}
               >
@@ -385,11 +385,11 @@ export function SettingsDrawer({
 
             <div className="p-3 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
               <p className="text-[11.5px] text-[var(--ink-muted)] leading-snug">
-                Closing Poko Studio frees its memory while keeping your overlay and tray icon running.
+                Closing Pufflet Studio frees its memory while keeping your overlay and tray icon running.
               </p>
               <button
                 type="button"
-                onClick={() => void pokoApi.quitApp()}
+                onClick={() => void puffletApi.quitApp()}
                 className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11.5px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--accent-persimmon)] cursor-pointer"
               >
                 <PowerOff className="w-3.5 h-3.5" />
@@ -462,7 +462,7 @@ export function SettingsDrawer({
                   {platformInfo.hyprlandRulesSnippet}
                 </pre>
                 <p className="text-[11.5px] text-[var(--ink-muted)] leading-relaxed">
-                  Poko automatically applies these rules at runtime via <code className="font-mono-num">hyprctl</code>. You can optionally paste them into <code className="font-mono-num">~/.config/hypr/hyprland.conf</code>; Poko never edits your config file.
+                  Pufflet automatically applies these rules at runtime via <code className="font-mono-num">hyprctl</code>. You can optionally paste them into <code className="font-mono-num">~/.config/hypr/hyprland.conf</code>; Pufflet never edits your config file.
                 </p>
 
                 {platformInfo.hyprlandKeybindsSnippet && (

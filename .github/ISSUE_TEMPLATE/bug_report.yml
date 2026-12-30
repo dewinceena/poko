@@ -1,0 +1,96 @@
+name: Bug Report
+description: Report a bug, crash, or overlay glitch in Pufflet
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make **Pufflet** more reliable! Please fill in the details below so we can reproduce and fix the issue quickly.
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Linux (Omarchy)
+        - Linux (Arch)
+        - Linux (Ubuntu / Debian / Mint)
+        - Linux (Fedora)
+        - Linux (Other)
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop Environment / Compositor
+      description: e.g. Hyprland 0.53+, GNOME, KDE Plasma, Sway, Windows Explorer
+      placeholder: Hyprland 0.53
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session Type
+      options:
+        - Wayland
+        - X11
+        - Windows
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Pufflet Version
+      placeholder: v0.2.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Install Method
+      options:
+        - AppImage
+        - install-linux.sh
+        - .deb package
+        - .tar.gz archive
+        - AUR (pufflet-bin)
+        - Windows portable .exe
+        - Windows setup .exe
+        - install-windows.ps1
+        - Built from source
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch Pufflet
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or Screenshots (optional)
+      description: Paste any relevant terminal output or drag screenshots here.
+      render: shell

@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pufflet — Cozy Desktop Companion Studio &amp; Live Screen Overlay</title>
+    <meta
+      name="description"
+      content="Turn any photo of your pet, character, or doodle into a living 2D puppet, AI motion loop, or real-time 3D toy that floats click-through on Linux and Windows. Free & open source."
+    />
+    <meta name="theme-color" content="#E85D3F" />
+    <link rel="canonical" href="https://dewinceena.github.io/pufflet/" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+
+    <!-- Open Graph / Discord / Reddit / Bluesky -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dewinceena.github.io/pufflet/" />
+    <meta property="og:site_name" content="Pufflet" />
+    <meta property="og:title" content="Pufflet — Give your desktop a cozy, fluffy little roommate" />
+    <meta
+      property="og:description"
+      content="Click-through 2D puppets, AI motion loops, and 3D toys on Linux (Wayland/Hyprland/X11) and Windows. Zero install, offline ready, 100% open source."
+    />
+    <meta
+      property="og:image"
+      content="https://dewinceena.github.io/pufflet/assets/brand/pufflet-hero-banner.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Pufflet companions floating on a minimalist desktop workspace" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pufflet — Give your desktop a cozy, fluffy little roommate" />
+    <meta
+      name="twitter:description"
+      content="Turn any photo into a click-through 2D puppet, AI motion loop, or 3D toy on Linux & Windows. Free & GPL-3.0 open source."
+    />
+    <meta
+      name="twitter:image"
+      content="https://dewinceena.github.io/pufflet/assets/brand/pufflet-hero-banner.png"
+    />
+
+    <!-- Fonts matching Pufflet Studio -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./styles.css" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('pufflet-site-theme');
+          if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="Pufflet home">
+          <span class="brand-logo-wrap">
+            <img src="./pufflet-logo.png" alt="" width="34" height="34" />
+          </span>
+          <span class="brand-name">Pufflet</span>
+        </a>
+
+        <nav class="header-nav" aria-label="Primary navigation">
+          <a href="#features">Features</a>
+          <a href="#create">Create Modes</a>
+          <a href="#download">Download</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            class="header-pill"
+            href="https://ko-fi.com/dewinceena"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            ☕ Ko-fi
+          </a>
+          <a
+            class="header-pill"
+            href="https://github.com/dewinceena/pufflet"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <path
+                d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            GitHub
+          </a>
+          <button
+            type="button"
+            class="theme-toggle"
+            id="theme-toggle"
+            aria-label="Toggle light and dark theme"
+            title="Toggle theme"
+          >
+            <span class="theme-icon-light" aria-hidden="true">🌙</span>
+            <span class="theme-icon-dark" aria-hidden="true">☀️</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero Section -->
+      <section class="hero">
+        <div class="container hero-inner">
+          <img
+            class="hero-mascot"
+            src="./assets/media/pufflet-mascot-bounce.gif"
+            alt="Pufflet fluffy mascot bouncing"
+            width="112"
+            height="112"
+          />
+
+          <div class="hero-badges">
+            <a
+              class="version-pill"
+              id="version-badge"
+              href="https://github.com/dewinceena/pufflet/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="dot"></span>
+              <span id="version-text">v0.2.0</span> · Latest Release
+            </a>
+            <span class="meta-pill">GPL-3.0 Open Source</span>
+            <span class="meta-pill">Offline Ready</span>
+          </div>
+
+          <h1>Give your desktop a cozy,<br />fluffy little roommate.</h1>
+
+          <p class="hero-subtitle">
+            Turn any photo of your pet, favorite character, or doodle into a
+            <strong>living 2D puppet</strong>, <strong>AI motion loop</strong>, or
+            <strong>real-time 3D toy</strong> that floats click-through on top of your screen.
+          </p>
+
+          <div class="hero-ctas">
+            <a
+              class="btn btn-primary btn-lg"
+              id="hero-primary-cta"
+              href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-linux-x86_64.AppImage"
+            >
+              <span id="hero-primary-label">Download for Linux (AppImage)</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="#download">All downloads</a>
+            <a
+              class="btn btn-ghost btn-lg"
+              href="https://github.com/dewinceena/pufflet"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View on GitHub →
+            </a>
+          </div>
+
+          <p class="hero-note" id="hero-platform-note">
+            Free · Zero install · Zero account · Linux (Wayland / Hyprland / X11) &amp; Windows 10/11
+          </p>
+
+          <div class="hero-media card">
+            <img
+              src="./assets/brand/pufflet-hero-banner.png"
+              alt="Pufflet living on top of a minimalist code workspace with Mochi the Shiba, Pipo the frog, and Biscuit the tabby cat"
+              width="1280"
+              height="640"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Demo / Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow eyebrow-sage">See it in action</span>
+            <h2>Built to feel cozy without getting in your way</h2>
+            <p>
+              Most desktop pets steal focus, burn GPU, or break on Wayland. Pufflet stays feather-light,
+              completely click-through, and strictly local to your machine.
+            </p>
+          </div>
+
+          <div class="demo-frame card">
+            <img
+              src="./assets/media/pufflet-behaviors-demo.gif"
+              alt="Animated demo showing Desk Perch, Screen Patrol, Edge Peeker, and Break Buddy speech bubble modes"
+              loading="lazy"
+            />
+            <p class="demo-caption">
+              Click-through overlay cycling through <strong>Desk Perch</strong>, <strong>Screen Patrol</strong>,
+              <strong>Edge Peeker</strong>, and <strong>Break Buddy</strong> speech bubbles at 24 FPS Eco Mode.
+            </p>
+          </div>
+
+          <div class="pill-grid">
+            <div class="feature-card card">
+              <div class="feature-icon icon-persimmon">🖱️</div>
+              <h3>100% Click-Through</h3>
+              <p>Never steals keyboard focus or blocks mouse clicks. Toggle drag mode anytime with a click or <code>Ctrl+Alt+M</code>.</p>
+            </div>
+            <div class="feature-card card">
+              <div class="feature-icon icon-sage">🌿</div>
+              <h3>Native Wayland &amp; Hyprland</h3>
+              <p>Includes a native <code>wlr-layer-shell</code> helper and auto-applied Hyprland rules — zero config file edits.</p>
+            </div>
+            <div class="feature-card card">
+              <div class="feature-icon icon-marigold">🔋</div>
+              <h3>24 FPS Eco Mode</h3>
+              <p>Closing Studio destroys its WebGL context to free RAM while your companion stays softly alive in your system tray.</p>
+            </div>
+            <div class="feature-card card">
+              <div class="feature-icon icon-cobalt">🔒</div>
+              <h3>100% Local &amp; Private</h3>
+              <p>No accounts, no cloud sync, no telemetry. All pets and optional API keys stay encrypted strictly on your disk.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Creation Modes -->
+      <section class="section section-tinted" id="create">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow eyebrow-cobalt">Creation studio</span>
+            <h2>Turn one photo into three kinds of life</h2>
+            <p>
+              Start offline in seconds with Instant Local Cutout and 3 built-in starter companions — or plug in your own optional <code>fal.ai</code> key for AI video and 3D toys.
+            </p>
+          </div>
+
+          <div class="pipeline-frame card">
+            <img
+              src="./assets/brand/pufflet-pipeline.png"
+              alt="Creation pipeline from photo to Live 2D Puppet, AI Motion Loop, or 3D Sculpted Toy"
+              loading="lazy"
+            />
+          </div>
+
+          <div class="modes-grid">
+            <article class="mode-card card mode-sage">
+              <span class="tag tag-sage">Free &amp; Offline</span>
+              <h3>Live 2D Puppet</h3>
+              <p>
+                Drop any photo and let Instant Local Cutout turn it into a springy sticker puppet with GPU-composited breathing, hops, tilts, and spins.
+              </p>
+              <span class="mode-meta">Optional upgrade: <code>fal-ai/birefnet/v2</code> HD fur matte</span>
+            </article>
+
+            <article class="mode-card card mode-cobalt">
+              <span class="tag tag-cobalt">Optional fal.ai</span>
+              <h3>AI Motion Loop</h3>
+              <p>
+                Generate smooth looping videos of your pet wagging, hopping, stretching, or dancing right in the corner of your screen.
+              </p>
+              <span class="mode-meta">Seedance Pro Fast · Wan 2.2 · Kling 2.1</span>
+            </article>
+
+            <article class="mode-card card mode-marigold">
+              <span class="tag tag-marigold">Optional fal.ai</span>
+              <h3>3D Sculpted Toy</h3>
+              <p>
+                Create a real-time rotatable <code>.GLB</code> figurine animated by Pufflet’s Three.js Life Engine with breathing, waddle patrol, and cursor gaze.
+              </p>
+              <span class="mode-meta">Trellis 2 · Hunyuan 3D v3.1 Pro · Auto-rig</span>
+            </article>
+          </div>
+
+          <div class="starters-bar card">
+            <div class="starters-intro">
+              <h3>Meet the built-in starter cast</h3>
+              <p>Included out of the box — ready the second you open Pufflet.</p>
+            </div>
+            <div class="starters-list">
+              <div class="starter-item">
+                <strong>Mochi</strong>
+                <span>3D Shiba Inu · Happy tail bounce &amp; hops</span>
+              </div>
+              <div class="starter-item">
+                <strong>Pipo</strong>
+                <span>3D Frog · Tiny leaf sprout &amp; curious tilts</span>
+              </div>
+              <div class="starter-item">
+                <strong>Biscuit</strong>
+                <span>2D Tabby Cat · Springy cutout puppet</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download Section -->
+      <section class="section" id="download">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow eyebrow-persimmon">Download</span>
+            <h2>Get Pufflet in under a minute</h2>
+            <p>Zero bloat, zero accounts, and zero admin or sudo needed.</p>
+          </div>
+
+          <div class="download-card card">
+            <div class="os-tabs" role="tablist" aria-label="Operating system downloads">
+              <button type="button" class="os-tab active" role="tab" aria-selected="true" data-os-tab="linux">
+                🐧 Linux
+              </button>
+              <button type="button" class="os-tab" role="tab" aria-selected="false" data-os-tab="windows">
+                🪟 Windows 10 / 11
+              </button>
+              <button type="button" class="os-tab" role="tab" aria-selected="false" data-os-tab="macos">
+                🍎 macOS
+              </button>
+            </div>
+
+            <!-- Linux Panel -->
+            <div class="os-panel active" role="tabpanel" data-os-panel="linux">
+              <div class="download-buttons">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-linux-x86_64.AppImage"
+                >
+                  Download AppImage (All Distros)
+                </a>
+                <a
+                  class="btn btn-secondary"
+                  href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-linux-amd64.deb"
+                >
+                  Download .deb (Ubuntu / Debian)
+                </a>
+                <a
+                  class="btn btn-secondary"
+                  href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-linux-x64.tar.gz"
+                >
+                  Download .tar.gz
+                </a>
+              </div>
+
+              <div class="install-block">
+                <div class="install-block-head">
+                  <span>1-command zero-sudo installer (adds launcher icon &amp; FUSE-free fallback)</span>
+                </div>
+                <div class="code-copy">
+                  <code id="cmd-linux">curl -fsSL https://raw.githubusercontent.com/dewinceena/pufflet/main/scripts/install-linux.sh | bash</code>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-linux">Copy</button>
+                </div>
+              </div>
+
+              <div class="install-block">
+                <div class="install-block-head">
+                  <span>Arch Linux / Omarchy (AUR)</span>
+                  <a
+                    href="https://github.com/dewinceena/pufflet/tree/main/packaging/aur"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >PKGBUILD →</a>
+                </div>
+                <div class="code-copy">
+                  <code id="cmd-aur">yay -S pufflet-bin</code>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-aur">Copy</button>
+                </div>
+              </div>
+
+              <div class="callout callout-sage">
+                <strong>🌿 Omarchy &amp; Hyprland ready out of the box:</strong>
+                Pufflet detects your Hyprland version and applies click-through window rules at runtime without ever touching your config files.
+              </div>
+            </div>
+
+            <!-- Windows Panel -->
+            <div class="os-panel" role="tabpanel" data-os-panel="windows">
+              <div class="download-buttons">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-windows-portable.exe"
+                >
+                  Download Portable .exe (No Install)
+                </a>
+                <a
+                  class="btn btn-secondary"
+                  href="https://github.com/dewinceena/pufflet/releases/latest/download/Pufflet-windows-setup.exe"
+                >
+                  Download Setup Installer (.exe)
+                </a>
+              </div>
+
+              <div class="install-block">
+                <div class="install-block-head">
+                  <span>Zero-admin PowerShell installer</span>
+                </div>
+                <div class="code-copy">
+                  <code id="cmd-win">irm https://raw.githubusercontent.com/dewinceena/pufflet/main/scripts/install-windows.ps1 | iex</code>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-win">Copy</button>
+                </div>
+              </div>
+
+              <div class="callout callout-marigold">
+                <strong>Windows SmartScreen heads-up:</strong>
+                Because Pufflet is a free, open-source project without a paid code-signing certificate yet, Windows may show <em>“Windows protected your PC”</em> on first launch. Click <strong>More info → Run anyway</strong>, or audit the public build workflow in
+                <a
+                  href="https://github.com/dewinceena/pufflet/blob/main/.github/workflows/release.yml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >.github/workflows/release.yml</a>.
+              </div>
+            </div>
+
+            <!-- macOS Panel -->
+            <div class="os-panel" role="tabpanel" data-os-panel="macos">
+              <div class="macos-box">
+                <h3>macOS builds aren’t available yet</h3>
+                <p>
+                  Pufflet currently focuses on <strong>Linux (Wayland / Hyprland / X11)</strong> and
+                  <strong>Windows 10/11</strong>. If you’d love a native macOS build, upvote or open a request on GitHub Issues so we know how many folks want it!
+                </p>
+                <div class="download-buttons">
+                  <a
+                    class="btn btn-primary"
+                    href="https://github.com/dewinceena/pufflet/issues"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Track / Vote on GitHub Issues
+                  </a>
+                  <a
+                    class="btn btn-secondary"
+                    href="https://github.com/dewinceena/pufflet#build--run-from-source"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Build from source
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section section-tinted" id="faq">
+        <div class="container container-narrow">
+          <div class="section-head">
+            <span class="eyebrow eyebrow-sage">FAQ</span>
+            <h2>Quick answers</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item card" open>
+              <summary>Do I need an API key or account to use Pufflet?</summary>
+              <p>
+                No! Pufflet ships with 3 animated starter companions (Mochi, Pipo, Biscuit), direct file import (<code>.glb</code>, <code>.webm</code>, <code>.mp4</code>, <code>.gif</code>, <code>.png</code>), and an Instant Local Cutout tool that works 100% offline. A <code>fal.ai</code> API key is completely optional for HD fur cutouts, AI motion videos, and 3D GLB sculpting.
+              </p>
+            </details>
+
+            <details class="faq-item card">
+              <summary>Where is my data stored? Is there any telemetry?</summary>
+              <p>
+                Zero telemetry, zero accounts, and zero cloud sync. Everything stays locally in <code>~/.config/pufflet</code> on Linux or <code>%APPDATA%\pufflet</code> on Windows. Optional API keys are encrypted via your OS keyring when available.
+              </p>
+            </details>
+
+            <details class="faq-item card">
+              <summary>How do I move or hide my companion?</summary>
+              <p>
+                Click <strong>Drag on Screen</strong> in Pufflet Studio, from the system tray icon, or press <code>Ctrl+Alt+M</code> anytime to toggle drag mode. Press <code>Ctrl+Alt+H</code> to hop your companion to the opposite side of your screen if it’s sitting over something you need to read.
+              </p>
+            </details>
+
+            <details class="faq-item card">
+              <summary>Why does Windows show a SmartScreen warning?</summary>
+              <p>
+                All releases are compiled directly from public source code by GitHub Actions, but Pufflet doesn’t have a paid EV code-signing certificate yet. Click <strong>More info → Run anyway</strong> to launch, or build directly from source with <code>npm run dist:win</code>.
+              </p>
+            </details>
+
+            <details class="faq-item card">
+              <summary>How can I contribute or share my pets?</summary>
+              <p>
+                Share screenshots and GIFs in <a href="https://github.com/dewinceena/pufflet/discussions" target="_blank" rel="noopener noreferrer">GitHub Discussions</a>, report bugs via Issues, or check <a href="https://github.com/dewinceena/pufflet/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a> to add new starter toys, compositor rules, or translations!
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="./pufflet-logo.png" alt="Pufflet logo" width="28" height="28" />
+          <span><strong>Pufflet</strong> · GPL-3.0-or-later Open Source</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/dewinceena/pufflet" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/dewinceena/pufflet/blob/main/docs/GUIDE.md" target="_blank" rel="noopener noreferrer">User Manual</a>
+          <a href="https://github.com/dewinceena/pufflet/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/dewinceena/pufflet/discussions" target="_blank" rel="noopener noreferrer">Discussions</a>
+          <a href="https://ko-fi.com/dewinceena" target="_blank" rel="noopener noreferrer">Ko-fi</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

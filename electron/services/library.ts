@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import type { UploadedLocalFile } from '../../src/shared/types';
 
-export const POKO_ASSET_SCHEME = 'poko-asset';
+export const PUFFLET_ASSET_SCHEME = 'pufflet-asset';
 
 export const MIME_BY_EXT: Record<string, string> = {
   '.png': 'image/png',
@@ -57,11 +57,11 @@ export class LibraryService {
   }
 
   toAssetUrl(fileName: string): string {
-    return `${POKO_ASSET_SCHEME}://library/${encodeURIComponent(fileName)}`;
+    return `${PUFFLET_ASSET_SCHEME}://library/${encodeURIComponent(fileName)}`;
   }
 
   resolveAssetPath(assetUrl: string): string | null {
-    if (!assetUrl || !assetUrl.startsWith(`${POKO_ASSET_SCHEME}://`)) {
+    if (!assetUrl || !assetUrl.startsWith(`${PUFFLET_ASSET_SCHEME}://`)) {
       return null;
     }
     try {

@@ -92,10 +92,10 @@ export function resolvePackagedIconPath(): string | null {
 }
 
 /**
- * Generates a crisp fluffy RGBA PNG buffer as a procedural fallback for the Poko tray icon
+ * Generates a crisp fluffy RGBA PNG buffer as a procedural fallback for the Pufflet tray icon
  * without external dependencies or SVG data URIs (which Electron's Linux Tray does not render).
  */
-export function createPokoTrayPngBuffer(size = 32): Buffer {
+export function createPuffletTrayPngBuffer(size = 32): Buffer {
   const rgba = Buffer.alloc(size * size * 4, 0);
   const scale = size / 32;
   const cx = (size - 1) / 2;
@@ -221,7 +221,7 @@ export function createPokoTrayPngBuffer(size = 32): Buffer {
   ]);
 }
 
-export function createPokoTrayImage(): Electron.NativeImage {
+export function createPuffletTrayImage(): Electron.NativeImage {
   const iconSize = process.platform === 'win32' ? 32 : 22;
   const iconPath = resolvePackagedIconPath();
   if (iconPath) {
@@ -231,11 +231,11 @@ export function createPokoTrayImage(): Electron.NativeImage {
     }
   }
   return nativeImage
-    .createFromBuffer(createPokoTrayPngBuffer(32))
+    .createFromBuffer(createPuffletTrayPngBuffer(32))
     .resize({ width: iconSize, height: iconSize });
 }
 
-export function createPokoWindowIcon(): Electron.NativeImage {
+export function createPuffletWindowIcon(): Electron.NativeImage {
   const iconPath = resolvePackagedIconPath();
   if (iconPath) {
     const loaded = nativeImage.createFromPath(iconPath);
@@ -243,5 +243,5 @@ export function createPokoWindowIcon(): Electron.NativeImage {
       return loaded;
     }
   }
-  return nativeImage.createFromBuffer(createPokoTrayPngBuffer(64));
+  return nativeImage.createFromBuffer(createPuffletTrayPngBuffer(64));
 }

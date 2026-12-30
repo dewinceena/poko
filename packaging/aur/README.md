@@ -1,0 +1,41 @@
+# Publishing `pufflet-bin` to the AUR
+
+This folder contains the Arch User Repository (AUR) packaging template for **Pufflet** (`pufflet-bin`), allowing Arch Linux and Omarchy users to install with:
+
+```bash
+yay -S pufflet-bin
+# or
+paru -S pufflet-bin
+```
+
+## Prerequisites
+
+- An AUR account and SSH key configured on `aur.archlinux.org`.
+- `pacman-contrib` (for `updpkgsums`) and `base-devel` (for `makepkg`).
+- A published GitHub release tag (e.g. `v0.2.0`) containing `Pufflet-linux-x64.tar.gz`.
+
+## Update & Publish Steps
+
+1. Update `pkgver` (and reset `pkgrel=1`) in `PKGBUILD` if releasing a new version.
+2. Generate real SHA-256 checksums:
+   ```bash
+   cd packaging/aur
+   updpkgsums
+   ```
+3. Generate `.SRCINFO`:
+   ```bash
+   makepkg --printsrcinfo > .SRCINFO
+   ```
+4. Test the package build and installation locally:
+   ```bash
+   makepkg -si
+   ```
+5. Push to the AUR repository:
+   ```bash
+   git clone ssh://aur@aur.archlinux.org/pufflet-bin.git /tmp/aur-pufflet-bin
+   cp PKGBUILD .SRCINFO /tmp/aur-pufflet-bin/
+   cd /tmp/aur-pufflet-bin
+   git add PKGBUILD .SRCINFO
+   git commit -m "pufflet-bin 0.2.0-1"
+   git push
+   ```

@@ -1,0 +1,63 @@
+# Maintainer: dewinceena <dewinceena@gmail.com>
+pkgname=pufflet-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Cozy live desktop companion studio & click-through screen overlay (binary release)"
+arch=('x86_64')
+url="https://github.com/dewinceena/pufflet"
+license=('GPL-3.0-or-later')
+depends=(
+  'gtk3'
+  'nss'
+  'alsa-lib'
+  'libxss'
+  'libnotify'
+  'libsecret'
+  'wayland'
+)
+optdepends=(
+  'hyprland: automatic runtime click-through window rules on Hyprland/Omarchy'
+)
+provides=('pufflet')
+conflicts=('pufflet')
+source=(
+  "${pkgname}-${pkgver}.tar.gz::https://github.com/dewinceena/pufflet/releases/download/v${pkgver}/Pufflet-linux-x64.tar.gz"
+  "pufflet-${pkgver}.png::https://raw.githubusercontent.com/dewinceena/pufflet/v${pkgver}/build/icon.png"
+)
+# Run `updpkgsums` after publishing the GitHub release tag to replace SKIP with real sha256sums.
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+  install -dm755 "${pkgdir}/opt/pufflet"
+
+  # Support archives that wrap contents in a single top-level directory or extract flat
+  local src_dir="${srcdir}"
+  local top_entries
+  top_entries=("${srcdir}"/Pufflet-*)
+  if [[ -d "${top_entries[0]:-}" ]]; then
+    src_dir="${top_entries[0]}"
+  fi
+
+  cp -a "${src_dir}"/. "${pkgdir}/opt/pufflet/"
+  rm -f "${pkgdir}/opt/pufflet/${pkgname}-${pkgver}.tar.gz" "${pkgdir}/opt/pufflet/pufflet-${pkgver}.png"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -s /opt/pufflet/pufflet "${pkgdir}/usr/bin/pufflet"
+
+  install -Dm644 "${srcdir}/pufflet-${pkgver}.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/pufflet.png"
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/pufflet.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Pufflet
+GenericName=Desktop Companion
+Comment=Cozy live desktop companion studio & screen overlay
+Exec=/usr/bin/pufflet %U
+Icon=pufflet
+Terminal=false
+StartupWMClass=pufflet
+Categories=Utility;Graphics;
+Keywords=pet;companion;overlay;mascot;desktop;
+EOF
+}

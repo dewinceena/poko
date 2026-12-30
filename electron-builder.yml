@@ -1,5 +1,5 @@
-appId: com.poko.desktop-studio
-productName: Poko
+appId: com.pufflet.desktop-studio
+productName: Pufflet
 directories:
   output: release
 files:
@@ -11,7 +11,7 @@ asarUnpack:
   - dist-electron/native/*
 linux:
   icon: build/icon.png
-  artifactName: Poko-linux-${arch}.${ext}
+  artifactName: Pufflet-linux-${arch}.${ext}
   target:
     - AppImage
     - tar.gz
@@ -20,23 +20,23 @@ linux:
   synopsis: Cozy live desktop companion studio & screen overlay
   desktop:
     entry:
-      Name: Poko
+      Name: Pufflet
       Comment: Cozy live desktop companion studio & screen overlay
-      StartupWMClass: poko
+      StartupWMClass: pufflet
       Categories: Utility;Graphics;
 appImage:
-  artifactName: Poko-linux-${arch}.${ext}
+  artifactName: Pufflet-linux-${arch}.${ext}
 deb:
-  artifactName: Poko-linux-${arch}.${ext}
+  artifactName: Pufflet-linux-${arch}.${ext}
 win:
   icon: build/icon.ico
   target:
     - portable
     - nsis
 portable:
-  artifactName: Poko-windows-portable.exe
+  artifactName: Pufflet-windows-portable.exe
 nsis:
-  artifactName: Poko-windows-setup.exe
+  artifactName: Pufflet-windows-setup.exe
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

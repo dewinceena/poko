@@ -6,10 +6,10 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { CompanionAsset, PokoState } from '../../shared/types';
+import type { CompanionAsset, PuffletState } from '../../shared/types';
 
 interface CastViewProps {
-  state: PokoState;
+  state: PuffletState;
   onAddToStage: (companionId: string) => Promise<void>;
   onRemoveFromStage: (instanceId: string) => Promise<void>;
   onDeleteCompanion: (companionId: string) => Promise<void>;
@@ -75,7 +75,7 @@ export function CastView({
   });
 
   return (
-    <div className="h-full w-full overflow-y-auto poko-scroll p-6">
+    <div className="h-full w-full overflow-y-auto pufflet-scroll p-6">
       <div className="max-w-[1160px] mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -101,7 +101,7 @@ export function CastView({
                 </button>
               ))}
             </div>
-            <button className="poko-btn-primary text-[12.5px]" onClick={onGoCreate}>
+            <button className="pufflet-btn-primary text-[12.5px]" onClick={onGoCreate}>
               <Plus className="w-3.5 h-3.5" />
               New Companion
             </button>
@@ -115,8 +115,8 @@ export function CastView({
             const canRemix = Boolean(comp.sourceImageUrl || comp.kind === 'puppet');
 
             return (
-              <div key={comp.id} className="poko-card overflow-hidden flex flex-col">
-                <div className="h-44 poko-mat-grid relative flex items-center justify-center border-b border-[var(--border-subtle)]">
+              <div key={comp.id} className="pufflet-card overflow-hidden flex flex-col">
+                <div className="h-44 pufflet-mat-grid relative flex items-center justify-center border-b border-[var(--border-subtle)]">
                   {comp.kind === 'procedural3d' ? (
                     <StarterBadgeArt id={comp.model3dMeta?.proceduralId} />
                   ) : comp.thumbnailUrl ? (
@@ -206,14 +206,14 @@ export function CastView({
                     {isStaged && stageInst ? (
                       <button
                         onClick={() => void onRemoveFromStage(stageInst.id)}
-                        className="poko-btn-secondary w-full text-[12.5px]"
+                        className="pufflet-btn-secondary w-full text-[12.5px]"
                       >
                         Remove from Stage
                       </button>
                     ) : (
                       <button
                         onClick={() => void onAddToStage(comp.id)}
-                        className="poko-btn-primary w-full text-[12.5px]"
+                        className="pufflet-btn-primary w-full text-[12.5px]"
                       >
                         Put on Stage
                       </button>

@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PokoStore, normalizeState } from '../electron/services/store';
+import { PuffletStore, normalizeState } from '../electron/services/store';
 import type { CompanionAsset } from '../src/shared/types';
 
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poko-store-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pufflet-store-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -19,9 +19,9 @@ afterEach(() => {
   }
 });
 
-describe('PokoStore', () => {
+describe('PuffletStore', () => {
   it('seeds starter companions and default stage instance on first run', () => {
-    const store = new PokoStore(makeTempDir());
+    const store = new PuffletStore(makeTempDir());
     const state = store.getState();
 
     expect(state.companions.length).toBeGreaterThanOrEqual(3);
@@ -38,13 +38,13 @@ describe('PokoStore', () => {
   });
 
   it('adds, stages, updates, and deletes custom companions cleanly', () => {
-    const store = new PokoStore(makeTempDir());
+    const store = new PuffletStore(makeTempDir());
     const custom: CompanionAsset = {
       id: 'comp-test-1',
       name: 'Nori',
       kind: 'model3d',
       createdAt: Date.now(),
-      assetUrl: 'poko-asset://library/nori.glb',
+      assetUrl: 'pufflet-asset://library/nori.glb',
       videoMatte: { mode: 'alpha' },
     };
 
@@ -58,7 +58,7 @@ describe('PokoStore', () => {
     const { state: afterDelete, removedAssetUrls } = store.deleteCompanion('comp-test-1');
     expect(afterDelete.companions.some((c) => c.id === 'comp-test-1')).toBe(false);
     expect(afterDelete.instances.some((i) => i.companionId === 'comp-test-1')).toBe(false);
-    expect(removedAssetUrls).toContain('poko-asset://library/nori.glb');
+    expect(removedAssetUrls).toContain('pufflet-asset://library/nori.glb');
   });
 
   it('clamps out-of-range instance coordinates and migrates legacy dodgeCursorMode to off', () => {
@@ -90,15 +90,15 @@ describe('PokoStore', () => {
     };
     const secret = 'fal_secret_token_xyz_123';
 
-    const store1 = new PokoStore(dir, codec);
+    const store1 = new PuffletStore(dir, codec);
     store1.updateSettings({ falApiKey: secret });
     expect(store1.getState().settings.falApiKey).toBe(secret);
 
-    const diskRaw = fs.readFileSync(path.join(dir, 'poko-state.json'), 'utf8');
+    const diskRaw = fs.readFileSync(path.join(dir, 'pufflet-state.json'), 'utf8');
     expect(diskRaw).not.toContain(secret);
     expect(diskRaw).toContain('"enc:');
 
-    const store2 = new PokoStore(dir, codec);
+    const store2 = new PuffletStore(dir, codec);
     expect(store2.getState().settings.falApiKey).toBe(secret);
     expect(store2.getEffectiveFalKey()).toBe(secret);
   });

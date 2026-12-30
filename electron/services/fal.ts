@@ -439,13 +439,13 @@ export class FalService {
             rigStatus = 'rigged';
             notes.push('Auto-rigged GLB generated via fal-ai/meshy/rigging.');
           } else {
-            notes.push('Auto-rig returned no GLB; keeping sculpted model (animated live by Poko 3D Life Engine).');
+            notes.push('Auto-rig returned no GLB; keeping sculpted model (animated live by Pufflet 3D Life Engine).');
           }
         } catch (rigErr) {
           if (rigErr instanceof FalJobCancelledError) throw rigErr;
           const detail = rigErr instanceof Error ? rigErr.message : String(rigErr);
           notes.push(
-            `Auto-rig skipped (best for biped/humanoid shapes: ${detail}). Poko 3D Life Engine will still animate this mesh!`
+            `Auto-rig skipped (best for biped/humanoid shapes: ${detail}). Pufflet 3D Life Engine will still animate this mesh!`
           );
         }
       }

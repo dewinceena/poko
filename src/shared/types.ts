@@ -115,7 +115,7 @@ export interface PlatformInfo {
   layerShellActive?: boolean;
 }
 
-export interface PokoState {
+export interface PuffletState {
   companions: CompanionAsset[];
   instances: StageInstance[];
   settings: AppSettings;
@@ -194,20 +194,20 @@ export interface OverlayAtlasLayout {
   tiles: OverlayAtlasTile[];
 }
 
-export interface PokoAPI {
-  getState: () => Promise<PokoState>;
-  saveState: (partial: Partial<PokoState>) => Promise<PokoState>;
-  updateSettings: (partial: Partial<AppSettings>) => Promise<PokoState>;
-  addCompanion: (companion: CompanionAsset, autoStage?: boolean) => Promise<PokoState>;
-  updateCompanion: (companion: CompanionAsset) => Promise<PokoState>;
-  deleteCompanion: (companionId: string) => Promise<PokoState>;
-  upsertInstance: (instance: StageInstance) => Promise<PokoState>;
-  deleteInstance: (instanceId: string) => Promise<PokoState>;
+export interface PuffletAPI {
+  getState: () => Promise<PuffletState>;
+  saveState: (partial: Partial<PuffletState>) => Promise<PuffletState>;
+  updateSettings: (partial: Partial<AppSettings>) => Promise<PuffletState>;
+  addCompanion: (companion: CompanionAsset, autoStage?: boolean) => Promise<PuffletState>;
+  updateCompanion: (companion: CompanionAsset) => Promise<PuffletState>;
+  deleteCompanion: (companionId: string) => Promise<PuffletState>;
+  upsertInstance: (instance: StageInstance) => Promise<PuffletState>;
+  deleteInstance: (instanceId: string) => Promise<PuffletState>;
   summonInstance: (instanceId: string, durationSeconds?: number) => Promise<void>;
-  setOverlayEnabled: (enabled: boolean) => Promise<PokoState>;
-  setOverlayInteractive: (interactive: boolean) => Promise<PokoState>;
-  hopPetsOutOfWay: (instanceId?: string) => Promise<PokoState>;
-  movePetsToCorner: (corner: ScreenCorner, instanceId?: string) => Promise<PokoState>;
+  setOverlayEnabled: (enabled: boolean) => Promise<PuffletState>;
+  setOverlayInteractive: (interactive: boolean) => Promise<PuffletState>;
+  hopPetsOutOfWay: (instanceId?: string) => Promise<PuffletState>;
+  movePetsToCorner: (corner: ScreenCorner, instanceId?: string) => Promise<PuffletState>;
   hideToBackground: () => Promise<void>;
   openStudio: () => Promise<void>;
   quitApp: () => Promise<void>;
@@ -221,7 +221,7 @@ export interface PokoAPI {
   runFal3d: (req: Fal3dRequest, jobId: string) => Promise<FalJobResult>;
   cancelFalJob: (jobId: string) => Promise<void>;
   testFalKey: (apiKey?: string) => Promise<{ ok: boolean; message: string }>;
-  onStateUpdated: (cb: (state: PokoState) => void) => () => void;
+  onStateUpdated: (cb: (state: PuffletState) => void) => () => void;
   onPlatformInfoUpdated: (cb: (info: PlatformInfo) => void) => () => void;
   onFalProgress: (cb: (progress: FalJobProgress) => void) => () => void;
   onSummon: (cb: (payload: { instanceId: string; untilMs: number }) => void) => () => void;

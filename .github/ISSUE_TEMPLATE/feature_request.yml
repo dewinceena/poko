@@ -1,0 +1,32 @@
+name: Feature Request
+description: Suggest a new feature, starter companion, or compositor preset
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New Feature
+        - Starter 3D / 2D Companion
+        - Compositor / Desktop Support (Sway, Niri, KDE, macOS, etc.)
+        - Creation Pipeline / fal.ai Preset
+        - Performance / Eco Mode
+        - UI / Polish
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like Pufflet to do?
+      description: Describe the feature or problem you'd like to solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra Context (optional)
+      description: Links, mockups, compositor window rules, or examples from other apps.
