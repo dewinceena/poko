@@ -1,10 +1,10 @@
 # Maintainer: dewinceena <dewinceena@gmail.com>
-pkgname=pufflet-bin
+pkgname=pokopuff-bin
 pkgver=0.2.0
 pkgrel=1
 pkgdesc="Cozy live desktop companion studio & click-through screen overlay (binary release)"
 arch=('x86_64')
-url="https://github.com/dewinceena/pufflet"
+url="https://github.com/dewinceena/pokopuff"
 license=('GPL-3.0-or-later')
 depends=(
   'gtk3'
@@ -18,45 +18,45 @@ depends=(
 optdepends=(
   'hyprland: automatic runtime click-through window rules on Hyprland/Omarchy'
 )
-provides=('pufflet')
-conflicts=('pufflet')
+provides=('pokopuff')
+conflicts=('pokopuff')
 source=(
-  "${pkgname}-${pkgver}.tar.gz::https://github.com/dewinceena/pufflet/releases/download/v${pkgver}/Pufflet-linux-x64.tar.gz"
-  "pufflet-${pkgver}.png::https://raw.githubusercontent.com/dewinceena/pufflet/v${pkgver}/build/icon.png"
+  "${pkgname}-${pkgver}.tar.gz::https://github.com/dewinceena/pokopuff/releases/download/v${pkgver}/Pokopuff-linux-x64.tar.gz"
+  "pokopuff-${pkgver}.png::https://raw.githubusercontent.com/dewinceena/pokopuff/v${pkgver}/build/icon.png"
 )
 # Run `updpkgsums` after publishing the GitHub release tag to replace SKIP with real sha256sums.
 sha256sums=('SKIP' 'SKIP')
 
 package() {
-  install -dm755 "${pkgdir}/opt/pufflet"
+  install -dm755 "${pkgdir}/opt/pokopuff"
 
   # Support archives that wrap contents in a single top-level directory or extract flat
   local src_dir="${srcdir}"
   local top_entries
-  top_entries=("${srcdir}"/Pufflet-*)
+  top_entries=("${srcdir}"/Pokopuff-*)
   if [[ -d "${top_entries[0]:-}" ]]; then
     src_dir="${top_entries[0]}"
   fi
 
-  cp -a "${src_dir}"/. "${pkgdir}/opt/pufflet/"
-  rm -f "${pkgdir}/opt/pufflet/${pkgname}-${pkgver}.tar.gz" "${pkgdir}/opt/pufflet/pufflet-${pkgver}.png"
+  cp -a "${src_dir}"/. "${pkgdir}/opt/pokopuff/"
+  rm -f "${pkgdir}/opt/pokopuff/${pkgname}-${pkgver}.tar.gz" "${pkgdir}/opt/pokopuff/pokopuff-${pkgver}.png"
 
   install -dm755 "${pkgdir}/usr/bin"
-  ln -s /opt/pufflet/pufflet "${pkgdir}/usr/bin/pufflet"
+  ln -s /opt/pokopuff/pokopuff "${pkgdir}/usr/bin/pokopuff"
 
-  install -Dm644 "${srcdir}/pufflet-${pkgver}.png" \
-    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/pufflet.png"
+  install -Dm644 "${srcdir}/pokopuff-${pkgver}.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/pokopuff.png"
 
-  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/pufflet.desktop" <<'EOF'
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/pokopuff.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Pufflet
+Name=Pokopuff
 GenericName=Desktop Companion
 Comment=Cozy live desktop companion studio & screen overlay
-Exec=/usr/bin/pufflet %U
-Icon=pufflet
+Exec=/usr/bin/pokopuff %U
+Icon=pokopuff
 Terminal=false
-StartupWMClass=pufflet
+StartupWMClass=pokopuff
 Categories=Utility;Graphics;
 Keywords=pet;companion;overlay;mascot;desktop;
 EOF

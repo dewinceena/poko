@@ -20,7 +20,7 @@ body:
   - type: textarea
     id: summary
     attributes:
-      label: What would you like Pufflet to do?
+      label: What would you like Pokopuff to do?
       description: Describe the feature or problem you'd like to solve.
     validations:
       required: true

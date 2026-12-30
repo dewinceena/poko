@@ -1,12 +1,12 @@
 name: Bug Report
-description: Report a bug, crash, or overlay glitch in Pufflet
+description: Report a bug, crash, or overlay glitch in Pokopuff
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping make **Pufflet** more reliable! Please fill in the details below so we can reproduce and fix the issue quickly.
+        Thanks for helping make **Pokopuff** more reliable! Please fill in the details below so we can reproduce and fix the issue quickly.
 
   - type: dropdown
     id: os
@@ -48,7 +48,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Pufflet Version
+      label: Pokopuff Version
       placeholder: v0.2.0
     validations:
       required: true
@@ -75,7 +75,7 @@ body:
     attributes:
       label: Steps to Reproduce
       placeholder: |
-        1. Launch Pufflet
+        1. Launch Pokopuff
         2. Click ...
         3. Observe ...
     validations:

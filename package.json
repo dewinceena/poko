@@ -1,11 +1,11 @@
 {
-  "name": "pufflet",
+  "name": "pokopuff",
   "version": "0.2.0",
   "description": "Cross-platform desktop companion studio & live screen overlay powered by fal.ai and Three.js",
-  "homepage": "https://dewinceena.github.io/pufflet",
+  "homepage": "https://dewinceena.github.io/pokopuff",
   "repository": {
     "type": "git",
-    "url": "https://github.com/dewinceena/pufflet.git"
+    "url": "https://github.com/dewinceena/pokopuff.git"
   },
   "funding": {
     "type": "ko-fi",
@@ -31,7 +31,7 @@
   "type": "module",
   "scripts": {
     "dev:renderer": "vite --port 5173",
-    "dev:electron": "tsc -p tsconfig.node.json && node scripts/build-native.mjs && node -e \"const fs=require('fs');fs.mkdirSync('dist-electron',{recursive:true});fs.writeFileSync('dist-electron/package.json',JSON.stringify({type:'commonjs'}))\" && wait-on http://localhost:5173 && cross-env PUFFLET_DEV_URL=http://localhost:5173 electron . --ozone-platform-hint=auto",
+    "dev:electron": "tsc -p tsconfig.node.json && node scripts/build-native.mjs && node -e \"const fs=require('fs');fs.mkdirSync('dist-electron',{recursive:true});fs.writeFileSync('dist-electron/package.json',JSON.stringify({type:'commonjs'}))\" && wait-on http://localhost:5173 && cross-env POKOPUFF_DEV_URL=http://localhost:5173 electron . --ozone-platform-hint=auto",
     "dev": "concurrently -k \"npm:dev:renderer\" \"npm:dev:electron\"",
     "build:renderer": "vite build",
     "build:native": "node scripts/build-native.mjs",

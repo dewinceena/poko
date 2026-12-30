@@ -7,7 +7,7 @@ import type {
   MonitorInfo,
   OverlayAtlasLayout,
   PlatformInfo,
-  PuffletState,
+  PokopuffState,
 } from '../../src/shared/types';
 
 export interface ParsedHyprlandVersion {
@@ -16,8 +16,8 @@ export interface ParsedHyprlandVersion {
   patch: number;
 }
 
-const OVERLAY_TITLE = 'Pufflet Overlay';
-const OVERLAY_DRAG_TITLE = 'Pufflet Overlay (Drag)';
+const OVERLAY_TITLE = 'Pokopuff Overlay';
+const OVERLAY_DRAG_TITLE = 'Pokopuff Overlay (Drag)';
 const MAX_OFFSCREEN_PIXELS = 3840 * 2160;
 const MAX_LAYER_RETRIES = 3;
 
@@ -155,76 +155,76 @@ export function buildHyprlandRulesSnippet(modern = true): string {
   if (modern) {
     return [
       '# ~/.config/hypr/hyprland.conf (Hyprland 0.53+, applied automatically at runtime)',
-      'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay)$',
-      'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay \\(Drag\\))$',
+      'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay)$',
+      'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay \\(Drag\\))$',
     ].join('\n');
   }
 
   return [
     '# ~/.config/hypr/hyprland.conf (Hyprland < 0.53)',
-    'windowrulev2 = float, title:^(Pufflet Overlay)$',
-    'windowrulev2 = pin, title:^(Pufflet Overlay)$',
-    'windowrulev2 = noborder, title:^(Pufflet Overlay)$',
-    'windowrulev2 = noshadow, title:^(Pufflet Overlay)$',
-    'windowrulev2 = noblur, title:^(Pufflet Overlay)$',
-    'windowrulev2 = noanim, title:^(Pufflet Overlay)$',
-    'windowrulev2 = nodim, title:^(Pufflet Overlay)$',
-    'windowrulev2 = nofocus, title:^(Pufflet Overlay)$',
-    'windowrulev2 = noinitialfocus, title:^(Pufflet Overlay)$',
-    'windowrulev2 = nofollowmouse, title:^(Pufflet Overlay)$',
-    'windowrulev2 = move 0 0, title:^(Pufflet Overlay)$',
-    'windowrulev2 = size 100% 100%, title:^(Pufflet Overlay)$',
-    'windowrulev2 = float, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = pin, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = noborder, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = noshadow, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = noblur, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = noanim, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = nodim, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = move 0 0, title:^(Pufflet Overlay \\(Drag\\))$',
-    'windowrulev2 = size 100% 100%, title:^(Pufflet Overlay \\(Drag\\))$',
+    'windowrulev2 = float, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = pin, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = noborder, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = noshadow, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = noblur, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = noanim, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = nodim, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = nofocus, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = noinitialfocus, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = nofollowmouse, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = move 0 0, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = size 100% 100%, title:^(Pokopuff Overlay)$',
+    'windowrulev2 = float, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = pin, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = noborder, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = noshadow, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = noblur, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = noanim, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = nodim, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = move 0 0, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'windowrulev2 = size 100% 100%, title:^(Pokopuff Overlay \\(Drag\\))$',
   ].join('\n');
 }
 
 export function buildHyprlandKeybindsSnippet(): string {
   return [
     '# Optional quick-move shortcuts for Hyprland (~/.config/hypr/hyprland.conf)',
-    'bind = SUPER SHIFT, M, exec, pufflet --move',
-    'bind = SUPER SHIFT, H, exec, pufflet --hop',
+    'bind = SUPER SHIFT, M, exec, pokopuff --move',
+    'bind = SUPER SHIFT, H, exec, pokopuff --hop',
   ].join('\n');
 }
 
 export function buildHyprlandBatchCommands(modern = true): string {
   if (modern) {
     const lockedRule =
-      'keyword windowrule float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay)$';
+      'keyword windowrule float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay)$';
     const dragRule =
-      'keyword windowrule float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay \\(Drag\\))$';
+      'keyword windowrule float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay \\(Drag\\))$';
     return `${lockedRule}; ${dragRule}`;
   }
 
   return [
-    'keyword windowrulev2 float, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 pin, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 noborder, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 noshadow, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 noblur, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 noanim, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 nodim, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 nofocus, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 noinitialfocus, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 nofollowmouse, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 move 0 0, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 size 100% 100%, title:^(Pufflet Overlay)$',
-    'keyword windowrulev2 float, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 pin, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 noborder, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 noshadow, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 noblur, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 noanim, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 nodim, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 move 0 0, title:^(Pufflet Overlay \\(Drag\\))$',
-    'keyword windowrulev2 size 100% 100%, title:^(Pufflet Overlay \\(Drag\\))$',
+    'keyword windowrulev2 float, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 pin, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 noborder, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 noshadow, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 noblur, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 noanim, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 nodim, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 nofocus, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 noinitialfocus, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 nofollowmouse, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 move 0 0, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 size 100% 100%, title:^(Pokopuff Overlay)$',
+    'keyword windowrulev2 float, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 pin, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 noborder, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 noshadow, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 noblur, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 noanim, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 nodim, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 move 0 0, title:^(Pokopuff Overlay \\(Drag\\))$',
+    'keyword windowrulev2 size 100% 100%, title:^(Pokopuff Overlay \\(Drag\\))$',
   ].join('; ');
 }
 
@@ -414,10 +414,10 @@ export function resolveLayerOverlayBinaryPath(): string | null {
   if (process.platform !== 'linux') return null;
   const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
   const candidates = [
-    path.join(unpackedDir, '../../native/pufflet-layer-overlay'),
-    path.join(__dirname, '../../native/pufflet-layer-overlay'),
-    path.join(unpackedDir, '../native/pufflet-layer-overlay'),
-    path.join(__dirname, '../native/pufflet-layer-overlay'),
+    path.join(unpackedDir, '../../native/pokopuff-layer-overlay'),
+    path.join(__dirname, '../../native/pokopuff-layer-overlay'),
+    path.join(unpackedDir, '../native/pokopuff-layer-overlay'),
+    path.join(__dirname, '../native/pokopuff-layer-overlay'),
   ];
   for (const candidate of candidates) {
     try {
@@ -484,7 +484,7 @@ export function cleanupStaleLayerShmFiles(): number {
   }
 
   for (const name of entries) {
-    const match = /^pufflet-layer-(\d+)-\d+\.shm$/.exec(name);
+    const match = /^pokopuff-layer-(\d+)-\d+\.shm$/.exec(name);
     if (!match) continue;
     const pid = Number(match[1]);
     if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
@@ -1082,7 +1082,7 @@ class DisplayOverlayHost {
     let shouldSendInput = true;
     if (this.atlasLayout !== null) {
       try {
-        wc.send('pufflet:atlas-pointer', { ev: msg.ev || '', x, y, button });
+        wc.send('pokopuff:atlas-pointer', { ev: msg.ev || '', x, y, button });
       } catch {
         // ignore
       }
@@ -1170,7 +1170,7 @@ class DisplayOverlayHost {
 
     this.closeShm();
     const baseDir = process.env.XDG_RUNTIME_DIR || '/tmp';
-    const filePath = path.join(baseDir, `pufflet-layer-${process.pid}-${++shmGenCounter}.shm`);
+    const filePath = path.join(baseDir, `pokopuff-layer-${process.pid}-${++shmGenCounter}.shm`);
     try {
       const fd = fs.openSync(filePath, 'w+', 0o600);
       // 3 slots: 2 Wayland pool buffers + 1 staging slot for single-syscall uploads.
@@ -1207,7 +1207,7 @@ class DisplayOverlayHost {
   private ensureOffscreenWindow(width: number, height: number): BrowserWindow {
     if (this.offscreenWin && !this.offscreenWin.isDestroyed()) {
       try {
-        this.offscreenWin.webContents.send('pufflet:overlay-screen-size', { width, height });
+        this.offscreenWin.webContents.send('pokopuff:overlay-screen-size', { width, height });
       } catch {
         // ignore
       }
@@ -1459,7 +1459,7 @@ class DisplayOverlayHost {
     proc.stderr?.on('data', (chunk: Buffer) => {
       if (this.isDev) {
         const text = chunk.toString('utf8').trim();
-        if (text) console.warn('[pufflet-layer-overlay]', text.slice(0, 500));
+        if (text) console.warn('[pokopuff-layer-overlay]', text.slice(0, 500));
       }
     });
     proc.stderr?.resume();
@@ -1738,7 +1738,7 @@ class DisplayOverlayHost {
         if (!win.isDestroyed() && !this.interactive) {
           this.setIgnoreMouseRaw(win, true);
           try {
-            win.webContents.send('pufflet:nudge-frame');
+            win.webContents.send('pokopuff:nudge-frame');
           } catch {
             // ignore
           }
@@ -1850,7 +1850,7 @@ class DisplayOverlayHost {
     }
 
     if (!win.isDestroyed()) {
-      win.webContents.send('pufflet:nudge-frame');
+      win.webContents.send('pokopuff:nudge-frame');
     }
 
     if (!interactive) {
@@ -1875,7 +1875,7 @@ class DisplayOverlayHost {
         this.recreateOffscreenWindow(targetW, targetH);
       } else {
         try {
-          this.offscreenWin.webContents.send('pufflet:overlay-screen-size', {
+          this.offscreenWin.webContents.send('pokopuff:overlay-screen-size', {
             width: targetW,
             height: targetH,
           });
@@ -1914,7 +1914,7 @@ export class OverlayController {
     private isDev: boolean
   ) {}
 
-  private getNeededMonitorIds(state?: PuffletState): Set<string> {
+  private getNeededMonitorIds(state?: PokopuffState): Set<string> {
     const ids = new Set<string>(['primary']);
     if (!state) return ids;
     const connected = new Set(screen.getAllDisplays().map((d) => String(d.id)));
@@ -1942,7 +1942,7 @@ export class OverlayController {
     return host;
   }
 
-  syncDisplays(state?: PuffletState): void {
+  syncDisplays(state?: PokopuffState): void {
     if (!this.enabled) {
       for (const host of this.hosts.values()) {
         host.syncBounds();
@@ -2048,7 +2048,7 @@ export class OverlayController {
     }
   }
 
-  setEnabled(enabled: boolean, state?: PuffletState): void {
+  setEnabled(enabled: boolean, state?: PokopuffState): void {
     this.enabled = enabled;
     if (enabled) {
       this.syncDisplays(state);

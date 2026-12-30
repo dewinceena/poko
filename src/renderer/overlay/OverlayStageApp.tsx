@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type {
   OverlayAtlasTile,
-  PuffletState,
+  PokopuffState,
   ProceduralMood,
   ScreenCorner,
   StageInstance,
@@ -21,7 +21,7 @@ import type {
 import { computeDodgeOffsetPx, isCursorNearPet } from '../../shared/placement';
 import { createMotionState, stepMotion, type MotionState } from '../../shared/motion';
 import { evaluateInstancePresence } from '../../shared/scheduler';
-import { puffletApi } from '../api';
+import { pokopuffApi } from '../api';
 import { CompanionRenderer } from '../components/CompanionRenderer';
 
 const CORNER_BUTTONS: Array<{ corner: ScreenCorner; label: string; Icon: typeof ArrowUpLeft }> = [
@@ -91,7 +91,7 @@ export function OverlayStageApp() {
     width: initParams.width,
     height: initParams.height,
   });
-  const [state, setState] = useState<PuffletState | null>(null);
+  const [state, setState] = useState<PokopuffState | null>(null);
   const [connectedMonitorIds, setConnectedMonitorIds] = useState<Set<string> | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [summonMap, setSummonMap] = useState<Record<string, number>>({});
@@ -110,7 +110,7 @@ export function OverlayStageApp() {
   } | null>(null);
 
   const pointerRef = useRef({ x: 0.5, y: 0.5, inside: false });
-  const stateRef = useRef<PuffletState | null>(null);
+  const stateRef = useRef<PokopuffState | null>(null);
   const summonMapRef = useRef<Record<string, number>>({});
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const dodgeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -237,7 +237,7 @@ export function OverlayStageApp() {
       .join(';')}`;
     if (key !== lastAtlasKeyRef.current) {
       lastAtlasKeyRef.current = key;
-      puffletApi.setOverlayAtlasLayout({
+      pokopuffApi.setOverlayAtlasLayout({
         atlasW: pack.atlasW,
         atlasH: pack.atlasH,
         tiles,
@@ -247,7 +247,7 @@ export function OverlayStageApp() {
     const hitStr = hitParts.join(';');
     if (hitStr !== lastHitRectsRef.current) {
       lastHitRectsRef.current = hitStr;
-      puffletApi.setOverlayHitRects(hitStr);
+      pokopuffApi.setOverlayHitRects(hitStr);
     }
   };
 
@@ -288,7 +288,7 @@ export function OverlayStageApp() {
     }
     if (rects === lastHitRectsRef.current) return;
     lastHitRectsRef.current = rects;
-    puffletApi.setOverlayHitRects(rects);
+    pokopuffApi.setOverlayHitRects(rects);
   };
 
   const publishPaintRects = (quantize = false) => {
@@ -345,7 +345,7 @@ export function OverlayStageApp() {
     }
     if (rects === lastPaintRectsRef.current) return;
     lastPaintRectsRef.current = rects;
-    puffletApi.setOverlayPaintRects(rects);
+    pokopuffApi.setOverlayPaintRects(rects);
   };
 
   useLayoutEffect(() => {
@@ -459,33 +459,33 @@ export function OverlayStageApp() {
   };
 
   useEffect(() => {
-    void puffletApi.getState().then(setState);
-    void puffletApi.getPlatformInfo().then((info) => {
+    void pokopuffApi.getState().then(setState);
+    void pokopuffApi.getPlatformInfo().then((info) => {
       setConnectedMonitorIds(new Set(info.monitors.map((m) => m.id)));
     });
-    const unsubState = puffletApi.onStateUpdated((next) => setState(next));
-    const unsubInfo = puffletApi.onPlatformInfoUpdated((info) => {
+    const unsubState = pokopuffApi.onStateUpdated((next) => setState(next));
+    const unsubInfo = pokopuffApi.onPlatformInfoUpdated((info) => {
       setConnectedMonitorIds(new Set(info.monitors.map((m) => m.id)));
     });
-    const unsubSummon = puffletApi.onSummon(({ instanceId, untilMs }) => {
+    const unsubSummon = pokopuffApi.onSummon(({ instanceId, untilMs }) => {
       setNowMs(Date.now());
       setSummonMap((prev) => ({ ...prev, [instanceId]: untilMs }));
     });
-    const unsubCursor = puffletApi.onCursorPoint((pt) => {
+    const unsubCursor = pokopuffApi.onCursorPoint((pt) => {
       pointerRef.current.x = pt.x;
       pointerRef.current.y = pt.y;
       pointerRef.current.inside = pt.inside !== false;
       applyDodgeForCursor(pt);
     });
     const unsubScreen = isAtlas
-      ? puffletApi.onOverlayScreenSize((sz) => {
+      ? pokopuffApi.onOverlayScreenSize((sz) => {
           if (sz && sz.width > 0 && sz.height > 0) {
             setScreenSize({ width: sz.width, height: sz.height });
           }
         })
       : () => {};
     const unsubAtlasPtr = isAtlas
-      ? puffletApi.onAtlasPointer((msg) => {
+      ? pokopuffApi.onAtlasPointer((msg) => {
           lastScreenPointerRef.current = { x: msg.x, y: msg.y };
           const cur = stateRef.current;
           if (!cur || !cur.settings.overlayEnabled || cur.settings.overlayInteractive) return;
@@ -560,12 +560,12 @@ export function OverlayStageApp() {
             if (rx === origRx && ry === origRy) return;
             const latest = stateRef.current?.instances.find((i) => i.id === drag.instanceId);
             if (latest) {
-              void puffletApi.upsertInstance({ ...latest, x: rx, y: ry });
+              void pokopuffApi.upsertInstance({ ...latest, x: rx, y: ry });
             }
           }
         })
       : () => {};
-    const unsubNudge = puffletApi.onNudgeFrame(() => {
+    const unsubNudge = pokopuffApi.onNudgeFrame(() => {
       const canvas = nudgeCanvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -624,11 +624,11 @@ export function OverlayStageApp() {
         if (contextMenu) {
           setContextMenu(null);
         } else if (state.settings.overlayInteractive) {
-          void puffletApi.setOverlayInteractive(false);
+          void pokopuffApi.setOverlayInteractive(false);
         }
       } else if (e.key === 'Enter' && state.settings.overlayInteractive && !contextMenu) {
         e.preventDefault();
-        void puffletApi.setOverlayInteractive(false);
+        void pokopuffApi.setOverlayInteractive(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -700,7 +700,7 @@ export function OverlayStageApp() {
 
       const latest = stateRef.current?.instances.find((i) => i.id === drag.instanceId);
       if (latest) {
-        void puffletApi.upsertInstance({ ...latest, x: rx, y: ry });
+        void pokopuffApi.upsertInstance({ ...latest, x: rx, y: ry });
       }
     };
 
@@ -856,7 +856,7 @@ export function OverlayStageApp() {
     if (!overlayEnabled) return;
     if (lastActiveSentRef.current === hasVisiblePet) return;
     lastActiveSentRef.current = hasVisiblePet;
-    puffletApi.setOverlayActive(hasVisiblePet);
+    pokopuffApi.setOverlayActive(hasVisiblePet);
   }, [overlayEnabled, hasVisiblePet]);
 
   if (!state || !state.settings.overlayEnabled) {
@@ -1002,7 +1002,7 @@ export function OverlayStageApp() {
           setContextMenu(null);
         }
         if (interactive && e.target === e.currentTarget) {
-          void puffletApi.setOverlayInteractive(false);
+          void pokopuffApi.setOverlayInteractive(false);
         }
       }}
     >
@@ -1031,7 +1031,7 @@ export function OverlayStageApp() {
             {CORNER_BUTTONS.map(({ corner, label, Icon }) => (
               <button
                 key={corner}
-                onClick={() => void puffletApi.movePetsToCorner(corner)}
+                onClick={() => void pokopuffApi.movePetsToCorner(corner)}
                 className="p-1.5 rounded-full bg-[#EFEAE0] text-[#1F1C18] hover:bg-[#E4DDD0] cursor-pointer transition"
                 title={`Move pets to ${label}`}
                 aria-label={`Move pets to ${label}`}
@@ -1042,7 +1042,7 @@ export function OverlayStageApp() {
           </div>
 
           <button
-            onClick={() => void puffletApi.hopPetsOutOfWay()}
+            onClick={() => void pokopuffApi.hopPetsOutOfWay()}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFEAE0] text-[#1F1C18] text-[11.5px] font-semibold cursor-pointer hover:bg-[#E4DDD0] whitespace-nowrap"
             title="Move all pets to the opposite side of the screen"
           >
@@ -1052,7 +1052,7 @@ export function OverlayStageApp() {
 
           <button
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E85D3F] text-white text-[12px] font-semibold cursor-pointer hover:brightness-105 whitespace-nowrap"
-            onClick={() => void puffletApi.setOverlayInteractive(false)}
+            onClick={() => void pokopuffApi.setOverlayInteractive(false)}
           >
             <Check className="w-3.5 h-3.5" />
             Done (Esc)
@@ -1150,7 +1150,7 @@ export function OverlayStageApp() {
                   {companion.name} · {Math.round(inst.x)}%, {Math.round(inst.y)}%
                 </span>
                 <button
-                  onClick={() => void puffletApi.hopPetsOutOfWay(inst.id)}
+                  onClick={() => void pokopuffApi.hopPetsOutOfWay(inst.id)}
                   className="p-0.5 rounded-full hover:bg-white/20 cursor-pointer"
                   title={`Move ${companion.name} to the other side`}
                   aria-label={`Move ${companion.name} to the other side`}
@@ -1158,7 +1158,7 @@ export function OverlayStageApp() {
                   <ArrowLeftRight className="w-3 h-3" />
                 </button>
                 <button
-                  onClick={() => void puffletApi.upsertInstance({ ...inst, enabled: false })}
+                  onClick={() => void pokopuffApi.upsertInstance({ ...inst, enabled: false })}
                   className="p-0.5 rounded-full hover:bg-white/20 cursor-pointer"
                   title={`Hide ${companion.name}`}
                   aria-label={`Hide ${companion.name}`}
@@ -1201,7 +1201,7 @@ export function OverlayStageApp() {
               <button
                 key={m.id}
                 onClick={() => {
-                  void puffletApi.upsertInstance({ ...menuInstance, proceduralMood: m.id });
+                  void pokopuffApi.upsertInstance({ ...menuInstance, proceduralMood: m.id });
                   setContextMenu(null);
                 }}
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
@@ -1219,7 +1219,7 @@ export function OverlayStageApp() {
 
           <button
             onClick={() => {
-              void puffletApi.hopPetsOutOfWay(menuInstance.id);
+              void pokopuffApi.hopPetsOutOfWay(menuInstance.id);
               setContextMenu(null);
             }}
             className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#EFEAE0] font-medium cursor-pointer text-left"
@@ -1231,7 +1231,7 @@ export function OverlayStageApp() {
           <button
             onClick={() => {
               setContextMenu(null);
-              void puffletApi.setOverlayInteractive(true);
+              void pokopuffApi.setOverlayInteractive(true);
             }}
             className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#EFEAE0] font-medium cursor-pointer text-left"
           >
@@ -1241,7 +1241,7 @@ export function OverlayStageApp() {
 
           <button
             onClick={() => {
-              void puffletApi.upsertInstance({ ...menuInstance, enabled: false });
+              void pokopuffApi.upsertInstance({ ...menuInstance, enabled: false });
               setContextMenu(null);
             }}
             className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#EFEAE0] font-medium cursor-pointer text-left"
@@ -1253,12 +1253,12 @@ export function OverlayStageApp() {
           <button
             onClick={() => {
               setContextMenu(null);
-              void puffletApi.openStudio();
+              void pokopuffApi.openStudio();
             }}
             className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#EFEAE0] font-semibold cursor-pointer text-left text-[#E85D3F]"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Open Pufflet Studio
+            Open Pokopuff Studio
           </button>
         </div>
       )}

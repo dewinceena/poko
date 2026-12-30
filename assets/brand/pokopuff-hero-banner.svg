@@ -1,4 +1,4 @@
-<svg width="1280" height="640" viewBox="0 0 1280 640" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pufflet cozy desktop companion banner">
+<svg width="1280" height="640" viewBox="0 0 1280 640" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pokopuff cozy desktop companion banner">
   <defs>
     <linearGradient id="wallBg" x1="0" y1="0" x2="1280" y2="640" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FBF7F0"/>
@@ -101,7 +101,7 @@
       <circle cx="337" cy="120" r="4" fill="#4A433C"/>
       <!-- Center clock bar -->
       <rect x="614" y="116" width="52" height="8" rx="4" fill="#8F8579" opacity="0.75"/>
-      <!-- Tray dots + cute tiny Pufflet tray mark -->
+      <!-- Tray dots + cute tiny Pokopuff tray mark -->
       <circle cx="962" cy="120" r="4" fill="#5F96E8" opacity="0.8"/>
       <circle cx="978" cy="120" r="4" fill="#EAB13E" opacity="0.85"/>
       <rect x="992" y="113" width="14" height="14" rx="4" fill="#E85D3F"/>

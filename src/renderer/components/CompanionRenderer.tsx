@@ -119,7 +119,7 @@ export function CompanionRenderer({
       onClick={handleClick}
     >
       {showBubble && (
-        <div className="pufflet-speech-bubble absolute -top-14 left-1/2 -translate-x-1/2 whitespace-nowrap px-3.5 py-2 text-[12.5px] font-semibold z-20 pointer-events-none">
+        <div className="pokopuff-speech-bubble absolute -top-14 left-1/2 -translate-x-1/2 whitespace-nowrap px-3.5 py-2 text-[12.5px] font-semibold z-20 pointer-events-none">
           {instance.bubbleText}
         </div>
       )}

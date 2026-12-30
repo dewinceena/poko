@@ -1,4 +1,4 @@
-import type { AppSettings, CompanionAsset, PuffletState, StageInstance } from './types';
+import type { AppSettings, CompanionAsset, PokopuffState, StageInstance } from './types';
 
 function encodeSvgDataUrl(svg: string): string {
   const encoded = encodeURIComponent(svg)
@@ -111,7 +111,7 @@ export function createStarterCompanions(): CompanionAsset[] {
         rigStatus: 'rigged',
         clipNames: ['Idle', 'Happy', 'Curious', 'Sleepy', 'Spin'],
         defaultClip: 'Idle',
-        sourceModel: 'Pufflet 3D Toy Engine',
+        sourceModel: 'Pokopuff 3D Toy Engine',
       },
       tags: ['3D', 'Shiba', 'Starter'],
       builtIn: true,
@@ -128,7 +128,7 @@ export function createStarterCompanions(): CompanionAsset[] {
         rigStatus: 'rigged',
         clipNames: ['Idle', 'Happy', 'Curious', 'Sleepy', 'Spin'],
         defaultClip: 'Idle',
-        sourceModel: 'Pufflet 3D Toy Engine',
+        sourceModel: 'Pokopuff 3D Toy Engine',
       },
       tags: ['3D', 'Frog', 'Starter'],
       builtIn: true,
@@ -175,7 +175,7 @@ export function createDefaultStageInstance(companionId: string, override?: Parti
   };
 }
 
-export function createInitialState(): PuffletState {
+export function createInitialState(): PokopuffState {
   const companions = createStarterCompanions();
   const mochiInstance = createDefaultStageInstance('starter-mochi', {
     id: 'inst-starter-mochi',

@@ -15,7 +15,7 @@ import type {
   BehaviorMode,
   CompanionAsset,
   PlatformInfo,
-  PuffletState,
+  PokopuffState,
   PresenceMode,
   ProceduralMood,
   StageInstance,
@@ -26,7 +26,7 @@ import { createDefaultStageInstance } from '../../shared/starters';
 import { CompanionRenderer } from '../components/CompanionRenderer';
 
 interface StageViewProps {
-  state: PuffletState;
+  state: PokopuffState;
   platformInfo: PlatformInfo | null;
   selectedInstanceId: string | null;
   onSelectInstance: (id: string | null) => void;
@@ -275,7 +275,7 @@ export function StageView({
           <div className="flex items-center gap-2 shrink-0">
             {monitors.length > 1 && (
               <select
-                className="pufflet-input py-1.5 text-[12px] w-auto"
+                className="pokopuff-input py-1.5 text-[12px] w-auto"
                 value={resolvedActiveMonitorId}
                 onChange={(e) => setActiveMonitorId(e.target.value)}
                 aria-label="Select monitor blueprint"
@@ -289,14 +289,14 @@ export function StageView({
             )}
             <div className="relative">
             <button
-              className="pufflet-btn-secondary text-[12.5px] whitespace-nowrap shrink-0"
+              className="pokopuff-btn-secondary text-[12.5px] whitespace-nowrap shrink-0"
               onClick={() => setShowAddMenu((v) => !v)}
             >
               <Plus className="w-3.5 h-3.5" />
               Add Companion
             </button>
             {showAddMenu && (
-              <div className="absolute right-0 mt-2 w-60 pufflet-card p-2 z-30 space-y-1">
+              <div className="absolute right-0 mt-2 w-60 pokopuff-card p-2 z-30 space-y-1">
                 {state.companions.map((c) => (
                   <button
                     key={c.id}
@@ -344,7 +344,7 @@ export function StageView({
             onPointerMove={handleBlueprintPointerMove}
             onPointerUp={handleBlueprintPointerUp}
             onPointerCancel={handleBlueprintPointerUp}
-            className="relative w-full max-w-[920px] max-h-full pufflet-mat-grid rounded-[22px] border-2 border-[var(--border-strong)] overflow-hidden shadow-[0_6px_0_rgba(31,28,24,0.06)]"
+            className="relative w-full max-w-[920px] max-h-full pokopuff-mat-grid rounded-[22px] border-2 border-[var(--border-strong)] overflow-hidden shadow-[0_6px_0_rgba(31,28,24,0.06)]"
             style={{ aspectRatio: String(aspectRatio) }}
           >
             {/* Subtle desktop chrome hint */}
@@ -375,7 +375,7 @@ export function StageView({
                 <p className="text-[12.5px] text-[var(--ink-muted)] max-w-xs">
                   Add a starter pet from your Cast or drop a photo of your own pet to bring it to life.
                 </p>
-                <button className="pufflet-btn-primary text-[12.5px]" onClick={onGoCreate}>
+                <button className="pokopuff-btn-primary text-[12.5px]" onClick={onGoCreate}>
                   <Plus className="w-3.5 h-3.5" />
                   Create a Companion
                 </button>
@@ -453,7 +453,7 @@ export function StageView({
         </div>
 
         {/* Bottom quick-select strip of staged companions */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pufflet-scroll">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pokopuff-scroll">
           {state.instances.map((inst) => {
             const comp = state.companions.find((c) => c.id === inst.companionId);
             if (!comp) return null;
@@ -536,7 +536,7 @@ export function StageView({
                 </div>
               </div>
 
-              <button className="pufflet-btn-primary w-full text-[12.5px] py-2" onClick={handleSummonTest}>
+              <button className="pokopuff-btn-primary w-full text-[12.5px] py-2" onClick={handleSummonTest}>
                 <Play className="w-3.5 h-3.5" />
                 Summon Now (Test Entrance)
               </button>
@@ -566,7 +566,7 @@ export function StageView({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto pufflet-scroll px-5 py-4 space-y-5">
+            <div className="flex-1 overflow-y-auto pokopuff-scroll px-5 py-4 space-y-5">
               {inspectorTab === 'where' && (
                 <>
                   {monitors.length > 1 && (
@@ -575,7 +575,7 @@ export function StageView({
                         Target Monitor
                       </label>
                       <select
-                        className="pufflet-input"
+                        className="pokopuff-input"
                         value={validMonitorIds.has(selectedInstance.monitorId) ? selectedInstance.monitorId : 'primary'}
                         onChange={(e) => {
                           const nextMon = e.target.value;
@@ -614,7 +614,7 @@ export function StageView({
                           y: Math.max(16, Math.min(90, selectedInstance.y)),
                         })
                       }
-                      className="pufflet-btn-secondary w-full text-[12px]"
+                      className="pokopuff-btn-secondary w-full text-[12px]"
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                       Move to Other Side
@@ -635,7 +635,7 @@ export function StageView({
                         max={95}
                         value={selectedInstance.x}
                         onChange={(e) => updateSelectedDebounced({ x: Number(e.target.value) })}
-                        className="pufflet-slider"
+                        className="pokopuff-slider"
                       />
                     </div>
 
@@ -652,7 +652,7 @@ export function StageView({
                         max={95}
                         value={selectedInstance.y}
                         onChange={(e) => updateSelectedDebounced({ y: Number(e.target.value) })}
-                        className="pufflet-slider"
+                        className="pokopuff-slider"
                       />
                     </div>
 
@@ -670,7 +670,7 @@ export function StageView({
                         step={0.05}
                         value={selectedInstance.scale}
                         onChange={(e) => updateSelectedDebounced({ scale: Number(e.target.value) })}
-                        className="pufflet-slider"
+                        className="pokopuff-slider"
                       />
                     </div>
 
@@ -688,14 +688,14 @@ export function StageView({
                         step={0.05}
                         value={selectedInstance.opacity}
                         onChange={(e) => updateSelectedDebounced({ opacity: Number(e.target.value) })}
-                        className="pufflet-slider"
+                        className="pokopuff-slider"
                       />
                     </div>
                   </div>
 
                   <button
                     onClick={() => updateSelected({ flipX: !selectedInstance.flipX })}
-                    className={`pufflet-btn-secondary w-full text-[12.5px] ${
+                    className={`pokopuff-btn-secondary w-full text-[12.5px] ${
                       selectedInstance.flipX ? 'border-[var(--accent-persimmon)] text-[var(--accent-persimmon)]' : ''
                     }`}
                   >
@@ -765,7 +765,7 @@ export function StageView({
                           3D Animation Clip
                         </label>
                         <select
-                          className="pufflet-input"
+                          className="pokopuff-input"
                           value={selectedInstance.selectedClip || ''}
                           onChange={(e) => updateSelected({ selectedClip: e.target.value })}
                         >
@@ -833,7 +833,7 @@ export function StageView({
                             onChange={(e) =>
                               updateMatteSimilarityDebounced(selectedCompanion, Number(e.target.value))
                             }
-                            className="pufflet-slider"
+                            className="pokopuff-slider"
                           />
                         </div>
                       )}
@@ -875,7 +875,7 @@ export function StageView({
                       step={0.1}
                       value={selectedInstance.energy}
                       onChange={(e) => updateSelectedDebounced({ energy: Number(e.target.value) })}
-                      className="pufflet-slider"
+                      className="pokopuff-slider"
                     />
                   </div>
                 </>
@@ -926,7 +926,7 @@ export function StageView({
                           onChange={(e) =>
                             updateSelectedDebounced({ peekEveryMinutes: Number(e.target.value) })
                           }
-                          className="pufflet-slider"
+                          className="pokopuff-slider"
                         />
                       </div>
                       <div className="space-y-1">
@@ -945,7 +945,7 @@ export function StageView({
                           onChange={(e) =>
                             updateSelectedDebounced({ peekDurationSeconds: Number(e.target.value) })
                           }
-                          className="pufflet-slider"
+                          className="pokopuff-slider"
                         />
                       </div>
                     </div>
@@ -959,7 +959,7 @@ export function StageView({
                         </label>
                         <input
                           type="time"
-                          className="pufflet-input font-mono-num"
+                          className="pokopuff-input font-mono-num"
                           value={selectedInstance.scheduleStart}
                           onChange={(e) => updateSelected({ scheduleStart: e.target.value })}
                         />
@@ -970,7 +970,7 @@ export function StageView({
                         </label>
                         <input
                           type="time"
-                          className="pufflet-input font-mono-num"
+                          className="pokopuff-input font-mono-num"
                           value={selectedInstance.scheduleEnd}
                           onChange={(e) => updateSelected({ scheduleEnd: e.target.value })}
                         />
@@ -996,7 +996,7 @@ export function StageView({
                           onChange={(e) =>
                             updateSelectedDebounced({ breakEveryMinutes: Number(e.target.value) })
                           }
-                          className="pufflet-slider"
+                          className="pokopuff-slider"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1005,7 +1005,7 @@ export function StageView({
                         </label>
                         <input
                           type="text"
-                          className="pufflet-input"
+                          className="pokopuff-input"
                           placeholder="Time to stretch & drink water!"
                           value={selectedInstance.bubbleText || ''}
                           onChange={(e) => updateSelected({ bubbleText: e.target.value })}
@@ -1023,7 +1023,7 @@ export function StageView({
             <p className="text-[12.5px] text-[var(--ink-muted)]">
               Add a companion to the stage to customize where, how, and when it appears.
             </p>
-            <button className="pufflet-btn-primary text-[12.5px]" onClick={onGoCreate}>
+            <button className="pokopuff-btn-primary text-[12.5px]" onClick={onGoCreate}>
               Create Companion
             </button>
           </div>

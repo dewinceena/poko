@@ -2,8 +2,8 @@ import type {
   AppSettings,
   CompanionAsset,
   FalJobProgress,
-  PuffletAPI,
-  PuffletState,
+  PokopuffAPI,
+  PokopuffState,
   ScreenCorner,
   StageInstance,
   UploadedLocalFile,
@@ -13,20 +13,20 @@ import { createDefaultStageInstance, createInitialState } from '../shared/starte
 
 declare global {
   interface Window {
-    pufflet?: PuffletAPI;
+    pokopuff?: PokopuffAPI;
   }
 }
 
-const STORAGE_KEY = 'pufflet_browser_state_v1';
+const STORAGE_KEY = 'pokopuff_browser_state_v1';
 
-function createBrowserFallbackApi(): PuffletAPI {
-  const listeners = new Set<(state: PuffletState) => void>();
+function createBrowserFallbackApi(): PokopuffAPI {
+  const listeners = new Set<(state: PokopuffState) => void>();
   const summonListeners = new Set<(p: { instanceId: string; untilMs: number }) => void>();
 
-  const load = (): PuffletState => {
+  const load = (): PokopuffState => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as PuffletState;
+      if (raw) return JSON.parse(raw) as PokopuffState;
     } catch {
       // ignore
     }
@@ -35,7 +35,7 @@ function createBrowserFallbackApi(): PuffletAPI {
 
   let state = load();
 
-  const persist = (next: PuffletState): PuffletState => {
+  const persist = (next: PokopuffState): PokopuffState => {
     state = next;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -149,13 +149,13 @@ function createBrowserFallbackApi(): PuffletAPI {
       ],
       hyprlandRulesSnippet: [
         '# ~/.config/hypr/hyprland.conf (Hyprland 0.53+, applied automatically at runtime)',
-        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay)$',
-        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pufflet Overlay \\(Drag\\))$',
+        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, no_focus true, no_initial_focus true, no_follow_mouse true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay)$',
+        'windowrule = float true, pin true, border_size 0, no_shadow true, no_blur true, no_anim true, no_dim true, move 0 0, size 100% 100%, match:title ^(Pokopuff Overlay \\(Drag\\))$',
       ].join('\n'),
       hyprlandKeybindsSnippet: [
         '# Optional quick-move shortcuts for Hyprland (~/.config/hypr/hyprland.conf)',
-        'bind = SUPER SHIFT, M, exec, pufflet --move',
-        'bind = SUPER SHIFT, H, exec, pufflet --hop',
+        'bind = SUPER SHIFT, M, exec, pokopuff --move',
+        'bind = SUPER SHIFT, H, exec, pokopuff --hop',
       ].join('\n'),
       hasEnvFalKey: false,
     }),
@@ -183,18 +183,18 @@ function createBrowserFallbackApi(): PuffletAPI {
     },
     cleanupUnusedAssets: async () => {},
     runFalCutout: async () => {
-      throw new Error('Launch Pufflet desktop app (Electron) to run fal.ai pipelines.');
+      throw new Error('Launch Pokopuff desktop app (Electron) to run fal.ai pipelines.');
     },
     runFalVideo: async () => {
-      throw new Error('Launch Pufflet desktop app (Electron) to run fal.ai pipelines.');
+      throw new Error('Launch Pokopuff desktop app (Electron) to run fal.ai pipelines.');
     },
     runFal3d: async () => {
-      throw new Error('Launch Pufflet desktop app (Electron) to run fal.ai pipelines.');
+      throw new Error('Launch Pokopuff desktop app (Electron) to run fal.ai pipelines.');
     },
     cancelFalJob: async () => {},
     testFalKey: async () => ({
       ok: false,
-      message: 'API verification runs inside the Pufflet desktop app.',
+      message: 'API verification runs inside the Pokopuff desktop app.',
     }),
     onStateUpdated: (cb) => {
       listeners.add(cb);
@@ -217,5 +217,5 @@ function createBrowserFallbackApi(): PuffletAPI {
   };
 }
 
-export const puffletApi: PuffletAPI = window.pufflet ?? createBrowserFallbackApi();
-export const isElectronRuntime = Boolean(window.pufflet);
+export const pokopuffApi: PokopuffAPI = window.pokopuff ?? createBrowserFallbackApi();
+export const isElectronRuntime = Boolean(window.pokopuff);

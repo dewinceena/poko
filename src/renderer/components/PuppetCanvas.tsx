@@ -116,26 +116,26 @@ export function PuppetCanvas({
   }, [petPulse]);
 
   const spd = Math.max(0.4, 0.7 + energy * 0.75);
-  let animClass = 'pufflet-puppet-breathe';
+  let animClass = 'pokopuff-puppet-breathe';
   let baseDur = 2.6;
 
   if (hopping) {
-    animClass = 'pufflet-puppet-hop';
+    animClass = 'pokopuff-puppet-hop';
     baseDur = 0.48;
   } else if (mood === 'spin') {
-    animClass = 'pufflet-puppet-spin';
+    animClass = 'pokopuff-puppet-spin';
     baseDur = 3.2;
   } else if (behavior === 'patrol') {
-    animClass = 'pufflet-puppet-patrol';
+    animClass = 'pokopuff-puppet-patrol';
     baseDur = 1.1;
   } else if (mood === 'happy') {
-    animClass = 'pufflet-puppet-happy';
+    animClass = 'pokopuff-puppet-happy';
     baseDur = 1.4;
   } else if (mood === 'curious') {
-    animClass = 'pufflet-puppet-curious';
+    animClass = 'pokopuff-puppet-curious';
     baseDur = 2.9;
   } else if (mood === 'sleepy') {
-    animClass = 'pufflet-puppet-sleepy';
+    animClass = 'pokopuff-puppet-sleepy';
     baseDur = 4.2;
   }
 
@@ -147,8 +147,8 @@ export function PuppetCanvas({
         src={assetUrl}
         alt="Companion puppet"
         draggable={false}
-        className={`w-full h-full object-contain pointer-events-none pufflet-puppet-img ${animClass}`}
-        style={{ '--pufflet-dur': duration } as React.CSSProperties}
+        className={`w-full h-full object-contain pointer-events-none pokopuff-puppet-img ${animClass}`}
+        style={{ '--pokopuff-dur': duration } as React.CSSProperties}
       />
     </div>
   );

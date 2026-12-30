@@ -1,5 +1,5 @@
 (function () {
-  var REPO = 'dewinceena/pufflet';
+  var REPO = 'dewinceena/pokopuff';
   var BASE_DL = 'https://github.com/' + REPO + '/releases/latest/download/';
 
   function detectOS() {
@@ -18,7 +18,7 @@
     if (!cta || !label) return;
 
     if (os === 'windows') {
-      cta.href = BASE_DL + 'Pufflet-windows-portable.exe';
+      cta.href = BASE_DL + 'Pokopuff-windows-portable.exe';
       label.textContent = 'Download for Windows (.exe)';
       if (note) {
         note.textContent = 'Windows 10 & 11 · Portable zero-install .exe · Also available for Linux';
@@ -30,7 +30,7 @@
         note.textContent = 'Currently available for Linux (Wayland/X11) & Windows 10/11 · Vote for macOS in Issues';
       }
     } else {
-      cta.href = BASE_DL + 'Pufflet-linux-x86_64.AppImage';
+      cta.href = BASE_DL + 'Pokopuff-linux-x86_64.AppImage';
       label.textContent = 'Download for Linux (AppImage)';
       if (note) {
         note.textContent = 'Linux (Wayland / Hyprland / X11) · Zero-sudo AppImage & .deb (AUR coming soon) · Also for Windows 10/11';
@@ -75,7 +75,7 @@
         document.documentElement.removeAttribute('data-theme');
       }
       try {
-        localStorage.setItem('pufflet-site-theme', next);
+        localStorage.setItem('pokopuff-site-theme', next);
       } catch (e) {}
     });
   }

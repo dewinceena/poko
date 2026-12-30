@@ -17,11 +17,11 @@ import type {
   FalJobState,
   FalVideoRequest,
   PlatformInfo,
-  PuffletState,
+  PokopuffState,
   StageInstance,
 } from '../../shared/types';
-import { puffletApi } from '../api';
-import { PuffletLogo } from '../components/PuffletLogo';
+import { pokopuffApi } from '../api';
+import { PokopuffLogo } from '../components/PokopuffLogo';
 import { StageView } from './StageView';
 import { CreateView } from './CreateView';
 import { CastView } from './CastView';
@@ -35,7 +35,7 @@ export type FalJobStartPayload =
   | { mode: '3d'; name: string; req: Fal3dRequest };
 
 export function StudioApp() {
-  const [state, setState] = useState<PuffletState | null>(null);
+  const [state, setState] = useState<PokopuffState | null>(null);
   const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null);
   const [tab, setTab] = useState<StudioTab>('stage');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -48,18 +48,18 @@ export function StudioApp() {
   } | null>(null);
 
   const refreshPlatformInfo = useCallback(() => {
-    void puffletApi.getPlatformInfo().then(setPlatformInfo);
+    void pokopuffApi.getPlatformInfo().then(setPlatformInfo);
   }, []);
 
   useEffect(() => {
-    void puffletApi.getState().then((s) => {
+    void pokopuffApi.getState().then((s) => {
       setState(s);
       if (s.instances[0]) setSelectedInstanceId(s.instances[0].id);
     });
     refreshPlatformInfo();
-    const unsubState = puffletApi.onStateUpdated((next) => setState(next));
-    const unsubInfo = puffletApi.onPlatformInfoUpdated((info) => setPlatformInfo(info));
-    const unsubProgress = puffletApi.onFalProgress((p) => {
+    const unsubState = pokopuffApi.onStateUpdated((next) => setState(next));
+    const unsubInfo = pokopuffApi.onPlatformInfoUpdated((info) => setPlatformInfo(info));
+    const unsubProgress = pokopuffApi.onFalProgress((p) => {
       setJobState((prev) =>
         prev && prev.jobId === p.jobId ? { ...prev, progress: p } : prev
       );
@@ -98,10 +98,10 @@ export function StudioApp() {
     try {
       const res =
         payload.mode === 'puppet'
-          ? await puffletApi.runFalCutout(payload.req, jobId)
+          ? await pokopuffApi.runFalCutout(payload.req, jobId)
           : payload.mode === 'video'
-            ? await puffletApi.runFalVideo(payload.req, jobId)
-            : await puffletApi.runFal3d(payload.req, jobId);
+            ? await pokopuffApi.runFalVideo(payload.req, jobId)
+            : await pokopuffApi.runFal3d(payload.req, jobId);
 
       setJobState((prev) =>
         prev && prev.jobId === jobId
@@ -130,7 +130,7 @@ export function StudioApp() {
 
   const handleCancelFalJob = useCallback(async () => {
     if (!jobState || !jobState.running) return;
-    await puffletApi.cancelFalJob(jobState.jobId);
+    await pokopuffApi.cancelFalJob(jobState.jobId);
     setJobState((prev) =>
       prev && prev.jobId === jobState.jobId
         ? {
@@ -149,24 +149,24 @@ export function StudioApp() {
   if (!state) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--ink-muted)] text-sm font-medium">
-        Loading Pufflet Studio...
+        Loading Pokopuff Studio...
       </div>
     );
   }
 
   const handleSaveSettings = async (partial: Partial<AppSettings>) => {
-    const next = await puffletApi.updateSettings(partial);
+    const next = await pokopuffApi.updateSettings(partial);
     setState(next);
     refreshPlatformInfo();
   };
 
   const handleUpsertInstance = async (instance: StageInstance) => {
-    const next = await puffletApi.upsertInstance(instance);
+    const next = await pokopuffApi.upsertInstance(instance);
     setState(next);
   };
 
   const handleDeleteInstance = async (instanceId: string) => {
-    const next = await puffletApi.deleteInstance(instanceId);
+    const next = await pokopuffApi.deleteInstance(instanceId);
     setState(next);
     if (selectedInstanceId === instanceId) {
       setSelectedInstanceId(next.instances[0]?.id ?? null);
@@ -174,19 +174,19 @@ export function StudioApp() {
   };
 
   const handleToggleOverlay = async () => {
-    const next = await puffletApi.setOverlayEnabled(!state.settings.overlayEnabled);
+    const next = await pokopuffApi.setOverlayEnabled(!state.settings.overlayEnabled);
     setState(next);
     refreshPlatformInfo();
   };
 
   const handleToggleDragOnScreen = async () => {
-    const next = await puffletApi.setOverlayInteractive(!state.settings.overlayInteractive);
+    const next = await pokopuffApi.setOverlayInteractive(!state.settings.overlayInteractive);
     setState(next);
     refreshPlatformInfo();
   };
 
   const handleCompanionCreated = async (companion: CompanionAsset, autoStage = true) => {
-    const next = await puffletApi.addCompanion(companion, autoStage);
+    const next = await pokopuffApi.addCompanion(companion, autoStage);
     setState(next);
     setJobState((prev) => (prev?.previewAsset?.id === companion.id ? null : prev));
     if (autoStage) {
@@ -217,10 +217,10 @@ export function StudioApp() {
       {/* Tactile Top Studio Bar */}
       <header className="h-[62px] shrink-0 px-5 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex items-center gap-3">
-          <PuffletLogo size={30} />
+          <PokopuffLogo size={30} />
           <div className="leading-tight">
             <div className="font-display text-[18px] font-bold tracking-tight flex items-center gap-2">
-              Pufflet
+              Pokopuff
               <span className="text-[10px] font-mono-num uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--bg-sunken)] text-[var(--ink-muted)] border border-[var(--border-subtle)]">
                 Studio
               </span>
@@ -304,9 +304,9 @@ export function StudioApp() {
           </button>
 
           <button
-            onClick={() => void puffletApi.hideToBackground()}
+            onClick={() => void pokopuffApi.hideToBackground()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] text-[12.5px] font-semibold border cursor-pointer transition bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:bg-[var(--bg-sunken)]"
-            title="Start pets on desktop and run Pufflet in the background"
+            title="Start pets on desktop and run Pokopuff in the background"
           >
             <Minimize2 className="w-3.5 h-3.5" />
             Background
@@ -340,11 +340,11 @@ export function StudioApp() {
             onUpsertInstance={handleUpsertInstance}
             onDeleteInstance={handleDeleteInstance}
             onUpdateCompanion={async (c) => {
-              const next = await puffletApi.updateCompanion(c);
+              const next = await pokopuffApi.updateCompanion(c);
               setState(next);
             }}
             onSummon={async (id) => {
-              await puffletApi.summonInstance(id, 8);
+              await pokopuffApi.summonInstance(id, 8);
             }}
             onGoCreate={() => setTab('create')}
           />
@@ -396,7 +396,7 @@ export function StudioApp() {
               await handleDeleteInstance(instanceId);
             }}
             onDeleteCompanion={async (companionId) => {
-              const next = await puffletApi.deleteCompanion(companionId);
+              const next = await pokopuffApi.deleteCompanion(companionId);
               setState(next);
             }}
             onDuplicateCompanion={async (companion) => {
@@ -407,7 +407,7 @@ export function StudioApp() {
                 createdAt: Date.now(),
                 builtIn: false,
               };
-              const next = await puffletApi.addCompanion(copy, false);
+              const next = await pokopuffApi.addCompanion(copy, false);
               setState(next);
             }}
             onTransformCompanion={handleJumpToCreate}

@@ -7,8 +7,8 @@ on:
       - "site/**"
       - "scripts/stage-site.mjs"
       - "public/**"
-      - "assets/brand/pufflet-*.png"
-      - "assets/media/pufflet-*.gif"
+      - "assets/brand/pokopuff-*.png"
+      - "assets/media/pokopuff-*.gif"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

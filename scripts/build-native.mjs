@@ -22,18 +22,18 @@ if (process.platform !== 'linux') {
 const layerXml = path.join(rootDir, 'native/wayland/wlr-layer-shell-unstable-v1.xml');
 const xdgXml = '/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml';
 const viewporterXml = '/usr/share/wayland-protocols/stable/viewporter/viewporter.xml';
-const helperSrc = path.join(rootDir, 'native/wayland/pufflet-layer-overlay.c');
+const helperSrc = path.join(rootDir, 'native/wayland/pokopuff-layer-overlay.c');
 const genDir = path.join(rootDir, 'native/wayland/gen');
 const outDir = path.join(rootDir, 'dist-electron/native');
-const outBin = path.join(outDir, 'pufflet-layer-overlay');
+const outBin = path.join(outDir, 'pokopuff-layer-overlay');
 
 if (!hasCommand('gcc') || !hasCommand('wayland-scanner')) {
-  console.warn('[pufflet] Skipping native Wayland layer-shell helper (gcc or wayland-scanner not found).');
+  console.warn('[pokopuff] Skipping native Wayland layer-shell helper (gcc or wayland-scanner not found).');
   process.exit(0);
 }
 
 if (!fs.existsSync(layerXml) || !fs.existsSync(xdgXml) || !fs.existsSync(viewporterXml)) {
-  console.warn('[pufflet] Skipping native Wayland layer-shell helper (wayland-protocols XML files not found).');
+  console.warn('[pokopuff] Skipping native Wayland layer-shell helper (wayland-protocols XML files not found).');
   process.exit(0);
 }
 
@@ -58,7 +58,7 @@ try {
   if (fs.existsSync(cursorShapeXml) && tabletXml) {
     specs.push({ xml: tabletXml, base: 'tablet-v2' });
     specs.push({ xml: cursorShapeXml, base: 'cursor-shape-v1' });
-    extraDefines.push('-DPUFFLET_HAVE_CURSOR_SHAPE');
+    extraDefines.push('-DPOKOPUFF_HAVE_CURSOR_SHAPE');
   }
 
   const genSources = [];
@@ -89,8 +89,8 @@ try {
   );
 
   fs.chmodSync(outBin, 0o755);
-  console.log(`[pufflet] Built native Wayland layer-shell helper: ${outBin}`);
+  console.log(`[pokopuff] Built native Wayland layer-shell helper: ${outBin}`);
 } catch (err) {
-  console.warn('[pufflet] Could not compile native Wayland layer-shell helper; falling back to BrowserWindow overlay.', err?.message || err);
+  console.warn('[pokopuff] Could not compile native Wayland layer-shell helper; falling back to BrowserWindow overlay.', err?.message || err);
   process.exit(0);
 }

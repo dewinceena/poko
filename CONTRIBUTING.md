@@ -1,17 +1,17 @@
-# Contributing to Pufflet
+# Contributing to Pokopuff
 
-Thanks for helping make **Pufflet** even cozier! Every bug report, Linux compositor tip, starter companion, prompt preset, or code PR is warmly welcomed.
+Thanks for helping make **Pokopuff** even cozier! Every bug report, Linux compositor tip, starter companion, prompt preset, or code PR is warmly welcomed.
 
 ## Local Development Setup
 
 ```bash
-git clone https://github.com/dewinceena/pufflet.git
-cd pufflet
+git clone https://github.com/dewinceena/pokopuff.git
+cd pokopuff
 npm install
 npm run dev
 ```
 
-You do **not** need a `fal.ai` API key to contribute or test Pufflet — the 3 built-in starter companions (**Mochi**, **Pipo**, **Biscuit**) and **Instant Local Cutout** work 100% offline.
+You do **not** need a `fal.ai` API key to contribute or test Pokopuff — the 3 built-in starter companions (**Mochi**, **Pipo**, **Biscuit**) and **Instant Local Cutout** work 100% offline.
 
 ## Useful Scripts
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Universal minimal Linux installer for Pufflet (NO sudo required!)
+# Universal minimal Linux installer for Pokopuff (NO sudo required!)
 # Works on Omarchy (Hyprland), Arch, Ubuntu, Debian, Fedora, Mint, Pop!_OS, openSUSE, Void, etc.
 
-REPO="${PUFFLET_GITHUB_REPO:-dewinceena/pufflet}"
+REPO="${POKOPUFF_GITHUB_REPO:-dewinceena/pokopuff}"
 LOCAL_APPIMAGE=""
 NO_DESKTOP=0
 
 usage() {
   cat <<'EOF'
-Pufflet — Zero-Sudo Linux Installer
+Pokopuff — Zero-Sudo Linux Installer
 
 Usage:
   ./scripts/install-linux.sh [options]
@@ -22,8 +22,8 @@ Options:
   -h, --help              Show this help message
 
 Examples:
-  ./scripts/install-linux.sh --repo your-name/pufflet
-  ./scripts/install-linux.sh --appimage ./release/Pufflet-0.1.0-linux-x86_64.AppImage
+  ./scripts/install-linux.sh --repo your-name/pokopuff
+  ./scripts/install-linux.sh --appimage ./release/Pokopuff-0.1.0-linux-x86_64.AppImage
   ./scripts/install-linux.sh   # Auto-uses ./release/*.AppImage if present
 EOF
 }
@@ -66,12 +66,12 @@ esac
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN_DIR="$HOME/.local/bin"
-APP_DIR="$DATA_HOME/pufflet"
+APP_DIR="$DATA_HOME/pokopuff"
 ICON_DIR="$DATA_HOME/icons/hicolor/512x512/apps"
 APPS_DIR="$DATA_HOME/applications"
-LAUNCHER="$BIN_DIR/pufflet"
-DESKTOP_FILE="$APPS_DIR/pufflet.desktop"
-ICON_FILE="$ICON_DIR/pufflet.png"
+LAUNCHER="$BIN_DIR/pokopuff"
+DESKTOP_FILE="$APPS_DIR/pokopuff.desktop"
+ICON_FILE="$ICON_DIR/pokopuff.png"
 
 PROJECT_ROOT=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]:-}" ]]; then
@@ -107,7 +107,7 @@ fi
 # 3. Download latest release from GitHub when --repo is provided
 if [[ -z "$SOURCE_APPIMAGE" && -n "$REPO" ]]; then
   if ! command -v curl >/dev/null 2>&1; then
-    echo "curl is required to download Pufflet from GitHub Releases." >&2
+    echo "curl is required to download Pokopuff from GitHub Releases." >&2
     exit 1
   fi
   echo "Fetching latest release metadata from https://github.com/$REPO ..."
@@ -120,12 +120,12 @@ if [[ -z "$SOURCE_APPIMAGE" && -n "$REPO" ]]; then
     echo "Could not find a Linux .AppImage in the latest release of $REPO." >&2
     exit 1
   fi
-  SOURCE_APPIMAGE="$TMP_DIR/Pufflet.AppImage"
+  SOURCE_APPIMAGE="$TMP_DIR/Pokopuff.AppImage"
   echo "Downloading $DOWNLOAD_URL ..."
   curl -fL --progress-bar "$DOWNLOAD_URL" -o "$SOURCE_APPIMAGE"
 fi
 
-# 4. If running inside the Pufflet source checkout with no AppImage yet, offer to build it
+# 4. If running inside the Pokopuff source checkout with no AppImage yet, offer to build it
 if [[ -z "$SOURCE_APPIMAGE" && -n "$PROJECT_ROOT" && -f "$PROJECT_ROOT/package.json" && -f "$PROJECT_ROOT/electron-builder.yml" ]]; then
   echo "No prebuilt AppImage found in ./release."
   if command -v npm >/dev/null 2>&1; then
@@ -140,7 +140,7 @@ fi
 
 if [[ -z "$SOURCE_APPIMAGE" || ! -f "$SOURCE_APPIMAGE" ]]; then
   echo "No AppImage provided or found." >&2
-  echo "Pass --repo <owner/repo> or --appimage <path/to/Pufflet.AppImage>." >&2
+  echo "Pass --repo <owner/repo> or --appimage <path/to/Pokopuff.AppImage>." >&2
   exit 1
 fi
 
@@ -156,13 +156,13 @@ has_fuse2() {
   return 1
 }
 
-rm -rf "$APP_DIR/squashfs-root" "$APP_DIR/Pufflet.AppImage"
+rm -rf "$APP_DIR/squashfs-root" "$APP_DIR/Pokopuff.AppImage"
 
 if has_fuse2; then
-  echo "Installing Pufflet AppImage to $APP_DIR/Pufflet.AppImage ..."
-  cp "$SOURCE_APPIMAGE" "$APP_DIR/Pufflet.AppImage"
-  chmod +x "$APP_DIR/Pufflet.AppImage"
-  EXEC_TARGET="$APP_DIR/Pufflet.AppImage"
+  echo "Installing Pokopuff AppImage to $APP_DIR/Pokopuff.AppImage ..."
+  cp "$SOURCE_APPIMAGE" "$APP_DIR/Pokopuff.AppImage"
+  chmod +x "$APP_DIR/Pokopuff.AppImage"
+  EXEC_TARGET="$APP_DIR/Pokopuff.AppImage"
 else
   echo "FUSE2 (libfuse.so.2) not detected — extracting AppImage for instant FUSE-free launch..."
   cp "$SOURCE_APPIMAGE" "$TMP_DIR/extract.AppImage"
@@ -172,7 +172,7 @@ else
   EXEC_TARGET="$APP_DIR/squashfs-root/AppRun"
 fi
 
-# Create clean CLI launcher in ~/.local/bin/pufflet
+# Create clean CLI launcher in ~/.local/bin/pokopuff
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
 exec "$EXEC_TARGET" "\$@"
@@ -184,8 +184,8 @@ if [[ "$NO_DESKTOP" -eq 0 ]]; then
   mkdir -p "$ICON_DIR" "$APPS_DIR"
   if [[ -n "$PROJECT_ROOT" && -f "$PROJECT_ROOT/build/icon.png" ]]; then
     cp "$PROJECT_ROOT/build/icon.png" "$ICON_FILE"
-  elif [[ -f "$APP_DIR/squashfs-root/pufflet.png" ]]; then
-    cp "$APP_DIR/squashfs-root/pufflet.png" "$ICON_FILE"
+  elif [[ -f "$APP_DIR/squashfs-root/pokopuff.png" ]]; then
+    cp "$APP_DIR/squashfs-root/pokopuff.png" "$ICON_FILE"
   elif [[ -f "$APP_DIR/squashfs-root/.DirIcon" ]]; then
     cp "$APP_DIR/squashfs-root/.DirIcon" "$ICON_FILE"
   fi
@@ -193,13 +193,13 @@ if [[ "$NO_DESKTOP" -eq 0 ]]; then
   cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Pufflet
+Name=Pokopuff
 GenericName=Desktop Companion
 Comment=Cozy live desktop companion studio & screen overlay
 Exec=$LAUNCHER %U
-Icon=pufflet
+Icon=pokopuff
 Terminal=false
-StartupWMClass=pufflet
+StartupWMClass=pokopuff
 Categories=Utility;Graphics;
 Keywords=pet;companion;overlay;mascot;desktop;
 EOF
@@ -210,7 +210,7 @@ EOF
 fi
 
 echo ""
-echo "✨ Pufflet installed cleanly with zero sudo!"
+echo "✨ Pokopuff installed cleanly with zero sudo!"
 echo "   Launcher: $LAUNCHER"
 if [[ "$NO_DESKTOP" -eq 0 ]]; then
   echo "   Menu Entry: $DESKTOP_FILE"
@@ -219,16 +219,16 @@ echo ""
 case ":${PATH}:" in
   *":$BIN_DIR:"*) ;;
   *)
-    echo "Note: Add $BIN_DIR to your PATH to run 'pufflet' directly from any terminal:"
+    echo "Note: Add $BIN_DIR to your PATH to run 'pokopuff' directly from any terminal:"
     echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
     echo ""
     ;;
 esac
 
 if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-  echo "Hyprland/Omarchy detected! Pufflet automatically applies window rules at runtime —"
-  echo "just launch 'pufflet' (or pick Pufflet from Walker / your app launcher)."
+  echo "Hyprland/Omarchy detected! Pokopuff automatically applies window rules at runtime —"
+  echo "just launch 'pokopuff' (or pick Pokopuff from Walker / your app launcher)."
 else
-  echo "Launch Pufflet from your app launcher or run: pufflet"
+  echo "Launch Pokopuff from your app launcher or run: pokopuff"
 fi
-echo "Tip: Run 'pufflet --background' for quiet tray-only mode, or 'pufflet --ozone-platform=x11' if your desktop prefers X11."
+echo "Tip: Run 'pokopuff --background' for quiet tray-only mode, or 'pokopuff --ozone-platform=x11' if your desktop prefers X11."

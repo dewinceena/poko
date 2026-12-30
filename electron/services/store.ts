@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AppSettings, CompanionAsset, PuffletState, StageInstance } from '../../src/shared/types';
+import type { AppSettings, CompanionAsset, PokopuffState, StageInstance } from '../../src/shared/types';
 import { DEFAULT_SETTINGS, createDefaultStageInstance, createInitialState, createStarterCompanions } from '../../src/shared/starters';
 
-export function normalizeState(raw: unknown): PuffletState {
+export function normalizeState(raw: unknown): PokopuffState {
   const fallback = createInitialState();
   if (!raw || typeof raw !== 'object') {
     return fallback;
   }
 
-  const obj = raw as Partial<PuffletState>;
+  const obj = raw as Partial<PokopuffState>;
   const rawSettings: Partial<AppSettings> =
     obj.settings && typeof obj.settings === 'object' ? obj.settings : {};
   const rawVersion = Number(rawSettings.settingsVersion ?? 1);
@@ -68,13 +68,13 @@ export interface SecretCodec {
 
 const ENC_PREFIX = 'enc:';
 
-export class PuffletStore {
-  private state: PuffletState;
+export class PokopuffStore {
+  private state: PokopuffState;
   private filePath: string;
   private secretCodec?: SecretCodec;
 
   constructor(userDataDir: string, secretCodec?: SecretCodec) {
-    this.filePath = path.join(userDataDir, 'pufflet-state.json');
+    this.filePath = path.join(userDataDir, 'pokopuff-state.json');
     this.secretCodec = secretCodec;
     this.state = this.load();
   }
@@ -105,7 +105,7 @@ export class PuffletStore {
     return plain;
   }
 
-  private load(): PuffletState {
+  private load(): PokopuffState {
     try {
       if (!fs.existsSync(this.filePath)) {
         const initial = createInitialState();
@@ -128,10 +128,10 @@ export class PuffletStore {
     }
   }
 
-  private writeAtomic(state: PuffletState): void {
+  private writeAtomic(state: PokopuffState): void {
     const dir = path.dirname(this.filePath);
     fs.mkdirSync(dir, { recursive: true });
-    const persisted: PuffletState = {
+    const persisted: PokopuffState = {
       ...state,
       settings: {
         ...state.settings,
@@ -143,7 +143,7 @@ export class PuffletStore {
     fs.renameSync(tmp, this.filePath);
   }
 
-  getState(): PuffletState {
+  getState(): PokopuffState {
     return structuredClone(this.state);
   }
 
@@ -151,8 +151,8 @@ export class PuffletStore {
     return (this.state.settings.falApiKey || process.env.FAL_KEY || '').trim();
   }
 
-  saveState(partial: Partial<PuffletState>): PuffletState {
-    const merged: PuffletState = normalizeState({
+  saveState(partial: Partial<PokopuffState>): PokopuffState {
+    const merged: PokopuffState = normalizeState({
       companions: partial.companions ?? this.state.companions,
       instances: partial.instances ?? this.state.instances,
       settings: partial.settings ? { ...this.state.settings, ...partial.settings } : this.state.settings,
@@ -162,13 +162,13 @@ export class PuffletStore {
     return this.getState();
   }
 
-  updateSettings(partial: Partial<AppSettings>): PuffletState {
+  updateSettings(partial: Partial<AppSettings>): PokopuffState {
     return this.saveState({
       settings: { ...this.state.settings, ...partial },
     });
   }
 
-  addCompanion(companion: CompanionAsset, autoStage = true): PuffletState {
+  addCompanion(companion: CompanionAsset, autoStage = true): PokopuffState {
     const companions = [companion, ...this.state.companions.filter((c) => c.id !== companion.id)];
     let instances = [...this.state.instances];
     if (autoStage && !instances.some((i) => i.companionId === companion.id)) {
@@ -184,12 +184,12 @@ export class PuffletStore {
     return this.saveState({ companions, instances });
   }
 
-  updateCompanion(companion: CompanionAsset): PuffletState {
+  updateCompanion(companion: CompanionAsset): PokopuffState {
     const companions = this.state.companions.map((c) => (c.id === companion.id ? companion : c));
     return this.saveState({ companions });
   }
 
-  deleteCompanion(companionId: string): { state: PuffletState; removedAssetUrls: string[] } {
+  deleteCompanion(companionId: string): { state: PokopuffState; removedAssetUrls: string[] } {
     const target = this.state.companions.find((c) => c.id === companionId);
     const removedAssetUrls: string[] = [];
     if (target) {
@@ -207,7 +207,7 @@ export class PuffletStore {
     return { state, removedAssetUrls };
   }
 
-  upsertInstance(instance: StageInstance): PuffletState {
+  upsertInstance(instance: StageInstance): PokopuffState {
     const exists = this.state.instances.some((i) => i.id === instance.id);
     const instances = exists
       ? this.state.instances.map((i) => (i.id === instance.id ? instance : i))
@@ -215,7 +215,7 @@ export class PuffletStore {
     return this.saveState({ instances });
   }
 
-  deleteInstance(instanceId: string): PuffletState {
+  deleteInstance(instanceId: string): PokopuffState {
     const instances = this.state.instances.filter((i) => i.id !== instanceId);
     return this.saveState({ instances });
   }

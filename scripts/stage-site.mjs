@@ -29,19 +29,19 @@ for (const entry of fs.readdirSync(siteSrcDir)) {
 
 // 2. Copy shared public icons/logos
 copyFileEnsured(path.join(rootDir, 'public/favicon.png'), path.join(outDir, 'favicon.png'));
-copyFileEnsured(path.join(rootDir, 'public/pufflet-logo.png'), path.join(outDir, 'pufflet-logo.png'));
+copyFileEnsured(path.join(rootDir, 'public/pokopuff-logo.png'), path.join(outDir, 'pokopuff-logo.png'));
 
 // 3. Copy brand PNGs and demo GIFs preserving relative paths
 const brandDir = path.join(rootDir, 'assets/brand');
 for (const file of fs.readdirSync(brandDir)) {
-  if (file.startsWith('pufflet-') && file.endsWith('.png')) {
+  if (file.startsWith('pokopuff-') && file.endsWith('.png')) {
     copyFileEnsured(path.join(brandDir, file), path.join(outDir, 'assets/brand', file));
   }
 }
 
 const mediaDir = path.join(rootDir, 'assets/media');
 for (const file of fs.readdirSync(mediaDir)) {
-  if (file.startsWith('pufflet-') && file.endsWith('.gif')) {
+  if (file.startsWith('pokopuff-') && file.endsWith('.gif')) {
     copyFileEnsured(path.join(mediaDir, file), path.join(outDir, 'assets/media', file));
   }
 }
@@ -66,4 +66,4 @@ if (missing.length > 0) {
   throw new Error(`Staged site is missing referenced assets: ${missing.join(', ')}`);
 }
 
-console.log(`[pufflet] Staged static site in dist-site/ (${checked.size} referenced local assets verified).`);
+console.log(`[pokopuff] Staged static site in dist-site/ (${checked.size} referenced local assets verified).`);
