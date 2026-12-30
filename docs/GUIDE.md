@@ -26,7 +26,7 @@
 3. [Creating Amazing Companions (Recipes)](#3-creating-amazing-companions-recipes)
    - [Best Photos for Cutouts & 3D](#best-photos-for-cutouts--3d)
    - [AI Motion Loop Prompt Recipes](#ai-motion-loop-prompt-recipes)
-   - [Trellis 2 vs Hunyuan 3D vs Meshy Auto-Rig](#trellis-2-vs-hunyuan-3d-vs-meshy-auto-rig)
+   - [3D Model Presets, Pre-3D Isolation & GLB Optimization](#3d-model-presets-pre-3d-isolation--glb-optimization)
    - [Video Overlay Modes (Alpha, Key Bg, Sticker)](#video-overlay-modes-alpha-key-bg-sticker)
 4. [Presence Rules & Break Buddy Recipes](#4-presence-rules--break-buddy-recipes)
 5. [Performance, Eco Mode & CLI Flags](#5-performance-eco-mode--cli-flags)
@@ -192,7 +192,9 @@ The proportional **Monitor Blueprint** mirrors your primary display resolution a
 - **Where**: Snap presets (`Top-Left`, `Top-Right`, `Center`, `Left Edge`, `Right Edge`, `Bottom-Left`, `Bottom-Right`), fine `X`/`Y` sliders, `Size / Scale`, `Opacity`, and `Flip Horizontally`.
 - **How**:
   - **Behavior**: `Desk Perch`, `Screen Patrol`, `Edge Peeker`, `Free Roam`, or `Cursor Buddy` (watches your mouse!).
-  - **Mood / Life Motion**: `Calm`, `Happy`, `Curious`, `Sleepy`, `Spin`.
+  - **Mood / Life Motion**: `Idle`, `Happy`, `Curious`, `Sleepy`, `Spin`, `Excited`, `Dance`, `Float`, `Shy`, `Vibing`.
+  - **Lighting Presets & 3D Framing**: Choose from `Warm`, `Studio`, `Sunset`, `Neon`, and `Soft` lighting, plus persistent yaw/pitch/roll/zoom/offset orientation sliders and live GLB quality presets (`Auto`, `Eco`, `Balanced`, `Original`).
+  - **Cursor Dodge / Ghost Mode**: Make companions dodge or fade when your mouse approaches (also works alongside the global `Ctrl+Alt+M` / `Ctrl+Alt+H` shortcuts).
   - **3D Animation Clip**: Appears automatically when a `.GLB` model includes embedded animation clips.
   - **Video Overlay Mode**: Switch between `Alpha`, `Key Bg` (chroma key + tolerance slider), and `Sticker` (clean framed clip).
   - **Entrance & Exit**: `Pop`, `Slide Edge`, `Peek Tilt`, `Drop Bounce`, or `Fade`.
@@ -219,7 +221,7 @@ Filter your companions by `All`, `3D`, `Video`, or `Puppet`. For any companion c
 - **Full body in frame** — Don't crop ears, paws, or tail.
 - **Simple, contrasting background** — Even **Instant Local Cutout** (zero API key!) produces razor-sharp stickers when your subject pops against a plain wall, bedsheet, or outdoor bokeh.
 - **Even soft lighting** — Avoid harsh shadows under the chin or paws for the cleanest 3D textures.
-- **Front-3/4 angle** — Works wonders for **Live Puppet** and **Trellis 2**.
+- **Front-3/4 angle** — Works wonders for **Live Puppet** and single-photo 3D models like **Tripo H3.5**.
 
 ### AI Motion Loop Prompt Recipes
 
@@ -234,15 +236,20 @@ Lock the camera and ask for a uniform background so `BiRefNet` video matting rem
 
 **Tip:** Start with **Seedance Pro Fast** for smooth character motion, or **Wan 2.2** for lightweight quick loops.
 
-### Trellis 2 vs Hunyuan 3D vs Meshy Auto-Rig
+### 3D Model Presets, Pre-3D Isolation & GLB Optimization
 
 | Option | Best For | Photos Needed |
 | --- | --- | --- |
-| **Trellis 2** | Clean PBR-textured 3D toys from one great photo | 1 photo |
-| **Hunyuan 3D v3.1 Pro** | High-detail sculptures from multiple angles | 1–4 photos (front + side/back) |
+| **Tripo H3.5** *(Recommended)* | Top-tier geometry & PBR textures with crisp silhouettes | 1 photo |
+| **Tripo H3.1** | Reliable high-speed 3D reconstruction with clean shading | 1 photo |
+| **Meshy v7.5 / Meshy 6** | Clean polygon flow and stylized figurines / plush companions | 1 photo |
+| **Hunyuan 3D v3.1 Pro** | High-detail sculptural geometry from multiple angles | 1–4 photos (front + side/back) |
+| **Hyper3D Rodin v2** | Studio-quality 3D sculpt with PBR textures | 1–4 photos |
+| **Trellis 2** | Legacy single-photo PBR mesh generator | 1 photo |
+| **Pre-3D Edge Isolation** | Automatic cutout before 3D generation via **BiRefNet v2 Heavy** or **Bria RMBG 2.0** | Automatic (toggleable) |
 | **Meshy Auto-Rig (optional)** | Humanoid / biped characters that walk or wave | Optional checkbox |
 
-> Even **unrigged** 3D `.GLB` pets come alive automatically through Pokopuff's **Three.js Procedural 3D Life Engine** (gentle breathing, waddle patrol, blinks, hops, and cursor gaze)!
+> **Live 3D GLB Optimizer & Framing:** Imported or generated `.GLB` files can be tuned in real time with `Auto`, `Eco`, `Balanced`, and `Original` triangle decimation and texture downscaling presets (with live mesh/FPS stats), plus persistent yaw/pitch/roll/zoom/offset framing. Even **unrigged** 3D `.GLB` pets come alive automatically through Pokopuff's **Three.js Procedural 3D Life Engine** (gentle breathing, waddle patrol, blinks, hops, and cursor gaze)!
 
 ### Video Overlay Modes (Alpha, Key Bg, Sticker)
 
@@ -313,8 +320,8 @@ Pokopuff has **no servers, no accounts, no analytics, and no telemetry**. Your c
 | **No tray icon on GNOME** | Install the *AppIndicator and KStatusNotifierItem Support* extension, or simply relaunch **Pokopuff** to reopen Studio. |
 | **Windows shows "Windows protected your PC"** | Click **More info → Run anyway** (standard for unsigned open-source `.exe` builds). |
 | **Local Cutout removes part of my pet** | Lower the **Edge Tolerance** slider slightly (e.g., `20–30`), or use a photo with stronger contrast between your pet and the background. |
-| **Do I need to pay for `fal.ai`?** | No! The 3 starter pets, **Instant Local Cutout**, and **Direct Import** (`.glb`, `.webm`, `.mp4`, `.gif`, `.png`) are 100% free and offline. You only pay `fal.ai` directly if you choose to run cloud AI video/3D/BiRefNet jobs with your own key. |
-| **How do I reset everything?** | Quit Pokopuff, delete `pokopuff-state.json` inside `~/.config/pokopuff/` (Linux) or `%APPDATA%\pokopuff\` (Windows), and relaunch — Pokopuff cleanly reseeds the 3 starter companions. |
+| **Do I need to pay for `fal.ai`?** | No! All 16 starter companions, **Instant Local Cutout**, and **Direct Import** (`.glb`, `.webm`, `.mp4`, `.gif`, `.png`) are 100% free and offline. You only pay `fal.ai` directly if you choose to run cloud AI video/3D/BiRefNet jobs with your own key. |
+| **How do I reset everything?** | Quit Pokopuff, delete `pokopuff-state.json` inside `~/.config/pokopuff/` (Linux) or `%APPDATA%\pokopuff\` (Windows), and relaunch — Pokopuff cleanly reseeds all 16 starter companions. |
 
 <img src="../assets/media/pokopuff-divider.svg" alt="" width="100%" />
 

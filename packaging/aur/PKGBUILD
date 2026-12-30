@@ -1,6 +1,6 @@
 # Maintainer: dewinceena <dewinceena@gmail.com>
 pkgname=pokopuff-bin
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Cozy live desktop companion studio & click-through screen overlay (binary release)"
 arch=('x86_64')

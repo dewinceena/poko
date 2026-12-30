@@ -1,6 +1,6 @@
 {
   "name": "pokopuff",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cross-platform desktop companion studio & live screen overlay powered by fal.ai and Three.js",
   "homepage": "https://dewinceena.github.io/pokopuff",
   "repository": {

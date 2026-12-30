@@ -14,7 +14,7 @@ paru -S pokopuff-bin
 
 - An AUR account and SSH key configured on `aur.archlinux.org`.
 - `pacman-contrib` (for `updpkgsums`) and `base-devel` (for `makepkg`).
-- A published GitHub release tag (e.g. `v0.2.0`) containing `Pokopuff-linux-x64.tar.gz`.
+- A published GitHub release tag (e.g. `v0.3.0`) containing `Pokopuff-linux-x64.tar.gz`.
 
 ## Update & Publish Steps
 
@@ -38,6 +38,6 @@ paru -S pokopuff-bin
    cp PKGBUILD .SRCINFO /tmp/aur-pokopuff-bin/
    cd /tmp/aur-pokopuff-bin
    git add PKGBUILD .SRCINFO
-   git commit -m "pokopuff-bin 0.2.0-1"
+   git commit -m "pokopuff-bin 0.3.0-1"
    git push
    ```

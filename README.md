@@ -51,7 +51,7 @@ Most desktop pets are either locked to a tiny set of premade sprites, eat way to
 - **Uniquely yours** — Drop *any* photo (your dog, cat, plushie, frog, or sketch) and turn it into a bouncing desktop companion in seconds.
 - **Zero-install & minimal footprint** — Portable `.exe` on Windows, zero-sudo AppImage (with automatic FUSE-free fallback!) on every Linux distro, and closing the Studio window destroys its WebGL context to free RAM while the lightweight overlay keeps living quietly in your tray.
 - **100% click-through & distraction-free** — Never steals keyboard focus, never blocks clicks, floats smoothly across every workspace.
-- **Actually offline-capable** — Ships with **3 animated starter companions** and an **Instant Local Cutout** mode. No account, no login, no telemetry, no API key required to enjoy Pokopuff.
+- **Actually offline-capable** — Ships with **16 animated starter companions** (12 procedural 3D toys + 4 illustrated 2D puppets) and an **Instant Local Cutout** mode. No account, no login, no telemetry, no API key required to enjoy Pokopuff.
 - **Optional AI superpowers** — Plug in your own local `fal.ai` key whenever you want HD fur cutouts, AI-generated looping videos, or sculpted 3D `.GLB` toys.
 
 ---
@@ -78,18 +78,17 @@ Most desktop pets are either locked to a tiny set of premade sprites, eat way to
 
 | Mode | What You Get | Powered By | API Key? |
 | :--- | :--- | :--- | :---: |
-| **Live 2D Puppet** | Instant edge-cutout sticker brought to life with GPU-composited breathing, hops, tilts & spins | Built-in local cutout *(or optional `fal-ai/birefnet/v2` HD fur matte)* | **No (Free & Offline!)** |
+| **Live 2D Puppet** | Instant edge-cutout sticker brought to life with GPU-composited breathing, hops, tilts & spins | Built-in local cutout *(or optional BiRefNet v2 Heavy / Bria RMBG 2.0 HD fur matte)* | **No (Free & Offline!)** |
 | **AI Motion Loop** | Smooth looping video of your pet wagging, hopping, stretching, or dancing | Seedance Pro Fast, Wan 2.2, or Kling 2.1 + optional `fal-ai/birefnet/v2/video` | Optional `fal.ai` |
-| **3D Sculpted Toy** | Real-time rotatable `.GLB` 3D figurine animated by Pokopuff's Three.js Life Engine (breathing, hops, waddle & cursor gaze) | Trellis 2 or multi-view Hunyuan 3D v3.1 Pro + optional Meshy auto-rig | Optional `fal.ai` |
+| **3D Sculpted Toy** | Real-time rotatable `.GLB` 3D figurine animated by Pokopuff's Three.js Life Engine (breathing, hops, waddle & cursor gaze) | Tripo H3.5, Tripo H3.1, Meshy v7.5 / 6, multi-view Hunyuan 3D v3.1 Pro, Hyper3D Rodin v2, or Trellis 2 (+ pre-3D edge isolation & optional Meshy auto-rig) | Optional `fal.ai` |
 | **Direct Import** | Bring your own `.glb`, `.gltf`, `.webm`, `.mp4`, `.mov`, `.gif`, `.png`, or `.webp` | Copied safely into Pokopuff's local library | **No (Free & Offline!)** |
 
 ### 🐾 Meet the Built-in Starter Cast
 
-Ready the very second you open Pokopuff — zero setup needed:
+All **16 animated starters** are ready the very second you open Pokopuff — zero setup needed, with **10 moods** and **5 lighting presets**:
 
-| **Mochi** · 3D Shiba Inu | **Pipo** · 3D Frog | **Biscuit** · 2D Tabby Cat |
-| :---: | :---: | :---: |
-| Procedural Three.js vinyl toy with happy tail bounce, hops & 5 moods. | Cozy green frog with a tiny leaf sprout, blinks & curious head tilts. | Crisp illustrated tabby cutout puppet with springy physics & charm. |
+- **12 Procedural 3D Vinyl Toys:** **Mochi** (Shiba Inu), **Pipo** (Frog), **Yuzu** (Capybara), **Kumo** (Cloud), **Boba** (Axolotl), **BEEP-0** (Retro Pixel Bot), **Matcha** (Boba Slime), **Nyx** (Night Owl), **Ember** (Mythic Dragon), **Tako** (Octopus), **Pebble** (Penguin), and **Boo-Berry** (Sprout Ghost).
+- **4 Illustrated 2D Puppets:** **Biscuit** (Tabby Cat), **Narutomaki** (Ramen Bowl), **Kinoko** (Mushroom Sprite), and **Toast** (Corgi Loaf with melting butter).
 
 <p align="center">
   <img src="assets/media/pokopuff-divider.svg" alt="" width="100%" />
@@ -141,6 +140,7 @@ What `install-linux.sh` does cleanly inside your home folder (no `sudo`!):
 
 Pokopuff was built and tested natively on **Omarchy (Hyprland Wayland)** — it just works out of the box:
 
+- **Native Wayland layer-shell helper**: Ships a lightweight C `wlr-layer-shell` + `viewporter` overlay helper (`native/wayland/pokopuff-layer-overlay.c`) using a compact offscreen atlas, tight multi-rect SHM uploads, and per-pet input hit rects.
 - **Auto-applied window rules**: On Hyprland 0.53+ (and legacy `< 0.53`), Pokopuff automatically detects your version and applies the floating, pinned, borderless, shadow-free, blur-free, click-through `windowrule` rules at runtime via `hyprctl --batch`. **Pokopuff never edits your config files.**
 - **Walker Launcher**: After running the 1-command installer (`install-linux.sh`), just press `Super + Space` and type **`Pokopuff`**.
 - **Wayland / X11 auto-detection**: Pokopuff automatically applies `--ozone-platform-hint=auto` on Linux, so double-clicking or launching from a menu always picks the best display backend.
@@ -233,8 +233,10 @@ npm run site:build        # Stage static homepage into dist-site/
 - **Free Roam** — Drifts playfully around its home anchor.
 - **Cursor Buddy** — Watches and tracks your mouse pointer live across the screen!
 
-**Moods**: `Calm` · `Happy` · `Curious` · `Sleepy` · `Spin`  
-**Transitions**: `Pop` · `Slide Edge` · `Peek Tilt` · `Drop Bounce` · `Fade`
+**Moods**: `Idle` · `Happy` · `Curious` · `Sleepy` · `Spin` · `Excited` · `Dance` · `Float` · `Shy` · `Vibing`  
+**Lighting Presets**: `Warm` · `Studio` · `Sunset` · `Neon` · `Soft`  
+**Transitions**: `Pop` · `Slide Edge` · `Peek Tilt` · `Drop Bounce` · `Fade`  
+**Cursor Dodge & Shortcuts**: Dodge or ghost pets when your mouse gets close so they never block a button, plus global `Ctrl+Alt+M` (toggle move) and `Ctrl+Alt+H` (hop pets out of the way).
 
 </details>
 
@@ -267,9 +269,9 @@ $env:FAL_KEY="your_fal_api_key"
 ```
 
 Included model presets:
-- **Cutout**: `fal-ai/birefnet/v2`
+- **Cutout & Pre-3D Edge Isolation**: `BiRefNet v2 Heavy` (`fal-ai/birefnet/v2`) · `Bria RMBG 2.0` (`fal-ai/bria/background/remove`)
 - **Image-to-Video**: Seedance Pro Fast · Wan 2.2 · Kling 2.1 Standard (+ optional `fal-ai/birefnet/v2/video`)
-- **Image-to-3D**: Trellis 2 (single photo PBR GLB) · Hunyuan 3D v3.1 Pro (multi-view high detail) + optional `fal-ai/meshy/rigging`
+- **Image-to-3D**: Tripo H3.5 · Tripo H3.1 · Meshy v7.5 · Meshy 6 · Hunyuan 3D v3.1 Pro (multi-view) · Hyper3D Rodin v2 (multi-view) · Trellis 2 + optional `fal-ai/meshy/rigging`
 
 </details>
 
@@ -277,6 +279,7 @@ Included model presets:
 <summary><b>🔋 Performance, Eco Mode & Privacy</b></summary>
 
 - **Eco Mode (ON by default)**: Caps rendering at **24 FPS**, `1×` DPR, on the low-power GPU.
+- **Live 3D GLB Optimizer**: Tune imported/generated 3D models in real time with `Auto`, `Eco`, `Balanced`, and `Original` triangle decimation & texture downscaling presets, live mesh/FPS stats, and persistent yaw/pitch/roll/zoom orientation framing.
 - **Zero-RAM Studio Close**: Closing Pokopuff Studio destroys the Studio window and its WebGL contexts completely while keeping the overlay and tray alive.
 - **Smart Overlay Clock**: Sleeps with **zero** timer wakeups when all companions are set to *Always Here*.
 - **100% Local & Private**: No accounts, no cloud sync, no analytics, no telemetry. Everything stays inside `~/.config/pokopuff` (Linux) or `%APPDATA%\pokopuff` (Windows).
